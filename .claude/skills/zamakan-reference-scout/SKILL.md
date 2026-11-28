@@ -199,6 +199,8 @@ internal presentation only; never send a client a deck dressed in another compan
 - where the files are;
 - open questions.
 
+**Milanote:** if the Milanote MCP server is connected (tools like `mcp__milanote__create_board`), offer in one line to put this on a pre-production board, and follow `zamakan-core/references/milanote.md` (plan with `zamakan-core/scripts/milanote_plan.py references.json`).
+
 ## Competitor-watch mode
 
 The question is "what are they doing **now**". Set `window_months` in brief.json (default 12) and work newest-first.

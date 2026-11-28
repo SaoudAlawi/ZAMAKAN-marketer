@@ -352,6 +352,21 @@ how to use every file (styles, margin replies, cards, paper edit, A/V, archive),
 structures.json gained `when`/`tradeoff` (ar/en), also shown in both templates. Each Word file opens with a short
 "how to use this file". Story map: line breaks kept, always one printed page.
 
+## 3f. Milanote (pre-production boards), ✅ BUILT (2026-11-28)
+**Decisions with the user (2026-11-28):** route B, the self-hosted Milanote MCP server by Cotlet (`milanote-api-mcp`;
+Milanote has no public API). All skills feed it; one direction only (skills → Milanote); designed for **pre-production**;
+the skills are public, so **no agency board structure**: Claude asks which board, every time.
+**Reviewed** (v1.0.5): Elastic 2.0 (own use incl. own business OK; no reselling as a service); network only to
+app/media.milanote.com; reads only Milanote cookies from Chrome via remote debugging, saved 0600; 30 tools; **no image
+upload** in the free version (link cards show previews; our own images are listed to drag in by hand).
+**Built:** `zamakan-core/scripts/milanote_plan.py` (offline: output → board plan with stable card ids; `--pending` for
+reruns); `zamakan-core/references/milanote.md` (setup on the user's computer, ask-show-yes, build order, resume file
+`milanote-sent.json`, never publish/share/trash unasked); one line in each skill's deliver step. Boards: scout
+(brief → territories → patterns → sparks → before kickoff), shots (look → techniques → people → production → prep),
+story map (story → characters → beats: writer's words blue, questions yellow → places → open questions), script
+breakdown (scenes → locations → cast), documentary shoot list (to-dos, pending first).
+**Not yet tested live** (needs the user's computer with Chrome signed in to Milanote).
+
 ## 4. Build steps & test gates (Feature 1)
 
 | # | Step | Test gate | Status |
@@ -397,6 +412,8 @@ The no-skill baseline did several generic things worth building into the skill:
 5. Sample on-brand renders → belongs to a future *social post designer* sub-skill.
 
 ## 6. Progress log
+
+- 2026-11-28: Milanote (§3f): every skill can build a pre-production board through the self-hosted Milanote MCP server; plan builder + protocol + tests; live test pending on the user's computer.
 
 - 2026-11-17: Scout: `social.py` for TikTok, Instagram, Vimeo and YouTube posts, after studying Agent Reach (MIT): public routes first, the user's own login only on their computer, honest wall codes; verify keeps walled posts unverified (not rejected); shot scout lists Vimeo accounts with it; yt-dlp added (optional). 298 tests pass.
 - 2026-11-11: Script desk: English lines in an Arabic template now read left to right.

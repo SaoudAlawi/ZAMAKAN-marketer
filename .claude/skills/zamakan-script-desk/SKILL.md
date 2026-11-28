@@ -286,3 +286,5 @@ Word files by default: `<title>-template.docx` or `<title>-story-template.docx`,
 `<title>-paper-edit.docx`, `<title>-av.docx`, `<title>-archive-log.docx`, `<title>-shoot-list.docx`. On request:
 PDFs, `<title>-story-map.html/.pdf`, `<title>-side-notes.pdf/.html`, `<title>-report.html`, `<title>-cards.html/.pdf`,
 `.fountain`, `.fdx`, CSVs.
+**Milanote:** if the Milanote MCP server is connected (tools like `mcp__milanote__create_board`), offer in one line to put this on a pre-production board, and follow `zamakan-core/references/milanote.md` (plan with `zamakan-core/scripts/milanote_plan.py story_map.json | script.json | plan.json`).
+
