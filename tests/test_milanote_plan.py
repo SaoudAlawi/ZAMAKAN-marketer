@@ -109,13 +109,82 @@ def test_cli_writes_plan(tmp_path):
     r = subprocess.run([sys.executable, SCRIPTS / "milanote_plan.py", REPO / "tests/fixtures/story_map_sur_doc.json", "--out", out],
                        capture_output=True, text=True)
     assert r.returncode == 0 and "Board «" in r.stdout
-    assert load(out)["schema"] == "zamakan-milanote-plan/1"
+    assert load(out)["schema"] == "zamakan-milanote-plan/2"
 
 
 def test_summary_warns_near_free_plan_limit():
     p = M.Plan("x", "Big", "f")
     p.column("a", "A")
     assert "WARNING" not in M.summary(p.d)
-    for i in range(M.FREE_PLAN_WARN):
+    for i in range(M.FREE_PLAN_WARN + 1):
         p.note(f"n{i}", "a", f"note {i}")
     assert "WARNING" in M.summary(p.d) and "100" in M.summary(p.d)
+    assert "DOES NOT FIT" in M.summary(p.d, room=10) and "WARNING" not in M.summary(p.d, room=10)
+
+
+def test_columns_are_free_and_legend_leads():
+    sm = load(REPO / "tests/fixtures/story_map_al_mirsah.json")
+    plan = M.from_story(sm, "story_map.json").d
+    assert M.cost(plan) == len(plan["cards"]), "columns don't count against Milanote's limit"
+    first = plan["cards"][0]
+    assert first["id"] == "legend" and first["column"] == plan["columns"][0]["id"]
+    assert "كيف تقرأ" in first["text"] and "أزرق" in first["text"], "legend in the job's language with the colour key"
+
+
+def test_fit_keeps_every_word_while_shrinking():
+    sm = load(REPO / "tests/fixtures/story_map_al_mirsah.json")
+    plan = M.from_story(sm, "story_map.json").d
+    full = M.cost(plan)
+    same, level = M.fit(plan, full)
+    assert level == 0 and same["density"] == "full"
+    small, level = M.fit(plan, full - 3)
+    assert level >= 1 and M.cost(small) <= full - 3 and not M.check(small)
+    words = lambda p: " ".join(c.get("text", "") + " ".join(t["text"] for t in c.get("tasks", [])) for c in p["cards"]
+                               if not c.get("legend"))
+    for c in plan["cards"]:
+        if not c.get("legend") and c["type"] == "note":
+            assert c["text"] in words(small), "nothing the writer said is lost"
+    qs = [c for c in small["cards"] if c["type"] == "todo" and c.get("color") == "yellow"]
+    assert qs, "a beat's questions become one tickable list"
+    _, level = M.fit(plan, 1)
+    assert level == len(M.DENSITY) - 1
+
+
+def test_text_only_folds_links_into_notes():
+    run = load(REPO / "evals/fixtures/scout/rawaq-ramadan-sample-run.json")
+    plan = M.from_references(run, "references.json").d
+    tiny, level = M.fit(plan, 5)
+    assert level == 4 and not [c for c in tiny["cards"] if c["type"] in ("link", "image")]
+    urls = [c["url"] for c in plan["cards"] if c["type"] == "link"]
+    text = " ".join(c.get("text", "") for c in tiny["cards"])
+    assert all(u in text for u in urls), "every link still on the board, as text"
+    mid, level = M.fit(plan, 30)
+    assert level == 3 and M.cost(mid) <= 30
+    cols = [c["column"] for c in mid["cards"] if c["type"] == "link"]
+    assert cols and len(cols) == len(set(cols)), "key links: one link card per column"
+
+
+def test_pictures_from_public_urls():
+    run = load(REPO / "evals/fixtures/scout/rawaq-ramadan-sample-run.json")
+    plan = M.from_references(run, "references.json").d
+    assert any(c.get("fallback_image") for c in plan["cards"]), "a thumbnail stands in when Milanote can't read the page"
+    shots = {"run": {"title": "t"}, "groups": [{"technique": "x", "shot_ids": ["s1"]}],
+             "shots": [{"id": "s1", "title": "A", "urls": [{"url": "https://film-grab.com/a", "kind": "stills"}],
+                        "thumbnail": {"url": "https://film-grab.com/a.jpg", "local": "thumbs/a.jpg"},
+                        "stills": ["https://film-grab.com/a2.jpg"]}]}
+    sp = M.from_shots(shots, "shots.json").d
+    img = [c for c in sp["cards"] if c["type"] == "image"]
+    assert img and img[0]["url"].endswith("a2.jpg")
+    assert not any("thumbs/" in (m.get("file") or "") for m in sp["manual"]), "online pictures go on the board, not by hand"
+
+
+def test_breakdown_night_scenes_and_shoot_due_dates():
+    sc = {"lang": "ar", "title_page": {"title": "ت"},
+          "scenes": [{"n": 1, "heading": "خارجي - شاطئ - ليل", "place": "شاطئ", "time": "ليل"},
+                     {"n": 2, "heading": "داخلي - بيت - نهار", "place": "بيت", "time": "نهار"}], "elements": []}
+    plan = M.from_script(sc, "script.json").d
+    col = {c["id"]: c.get("color") for c in plan["cards"]}
+    assert col["scene:1"] == "deep_blue" and col["scene:2"] == "yellow"
+    sp = M.from_shoot_plan({"items": [{"what": "الميناء", "access": "confirmed", "when": "2026-12-03 فجراً"}]}, "plan.json").d
+    task = next(c for c in sp["cards"] if c["type"] == "todo")["tasks"][0]
+    assert task["due_date"] == "2026-12-03" and not M.check(sp)

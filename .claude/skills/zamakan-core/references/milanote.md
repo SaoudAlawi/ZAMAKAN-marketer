@@ -20,52 +20,75 @@ holds access to their Milanote), adds it at claude.ai/customize/connectors and s
 also has `upload_image`: when it's there, upload the plan's `manual` images instead of listing them.
 Never ask for the user's Milanote password or session cookie, and never sign in for them.
 
-## 2. Build the plan (no Milanote calls yet)
+## 2. Look first (nothing is sent)
+On the user's computer, with the local server installed, **one command does everything**: it uses the server's own
+Python API (`milanote_api_mcp.call`, the route the server's README gives for scripts), so the ~3 calls per card don't
+cost tokens:
 ```bash
-python3 $CORE/scripts/milanote_plan.py <references.json | shots.json | story_map.json | script.json | plan.json> --out $JOB/milanote-plan.json
+python3 $CORE/scripts/milanote_build.py <references.json | shots.json | story_map.json | script.json | plan.json> --job $JOB [--title "…"]
 ```
-It prints a one-line summary and what must be dragged in by hand (images: the free server can't upload them; link
-cards show their own preview picture).
+Without `--yes` it only reads: how many cards the account has left, then it makes the **richest board that fits** and
+prints the summary to show. Milanote's free plan has **100 cards per account**. Notes, links, pictures, files and to-do
+lists count, one each however many tasks a list has. Columns, boards and tasks are free. When room is short the
+layout steps down: full → grouped (notes in a run merged, a beat's questions as one tickable list) → no pictures
+(the legend and picture cards go) → key links (one link card per column, the other addresses written into the notes)
+→ text only. Nothing a writer or a source said is dropped, only how many cards carry it. If even text only doesn't fit,
+it says so and builds nothing: tell the user how many cards are left and offer to free some, upgrade, or leave columns out.
+
+(Cloud session with the hosted connector, or no local server: `milanote_plan.py <file> --room N --out $JOB/milanote-plan.json`
+gives the same plan; build it with the tools as in step 5.)
 
 | From | Board for pre-production |
 |---|---|
-| reference scout | brief & recommendation → one column per territory (each reference as a link + a note with the idea and why) → patterns & white space → sparks → before kickoff (to-do) |
-| shot scout | the look → one column per technique (shot links at the timestamp + credits, why, how to shoot, budget, local) → people to brief → production → prep (to-do) |
-| script desk: story map | the story → characters → one column per beat (the writer's words in blue, our questions in yellow) → places → open questions (to-do) |
-| script desk: script.json | breakdown: scenes (with who is in them) → locations (scene numbers, day/night) → cast (scene count) |
-| documentary plan.json | shoot list as to-dos: waiting on access first, then refused, then confirmed |
+| reference scout | brief & recommendation → one column per territory (each reference as a link + a note with the idea and why; its thumbnail goes on when Milanote can't read the page) → patterns & white space → sparks → before kickoff (to-do) |
+| shot scout | the look → one column per technique (shot links at the timestamp, the still as a real picture, credits, why, how to shoot, budget, local) → people to brief → production → prep (to-do) |
+| script desk: story map | the story → characters → one column per beat (the writer's words in blue, our questions in yellow, gaps in orange) → places → open questions (to-do) |
+| script desk: script.json | breakdown: scenes coloured by time of day (day yellow, night deep blue, dawn/dusk orange) with who is in them → locations (scene numbers, day/night) → cast (scene count) |
+| documentary plan.json | shoot list as to-dos: waiting on access first, then refused, then confirmed; a date in `when` becomes the task's due date (Milanote reminds the team) |
+
+Every board opens with a grey **legend** card in the job's language: the colour key and the column order.
+**Pictures:** a link to a picture's own address (`.jpg`, a still, a thumbnail) becomes a real image card: Milanote
+copies it, the same as pasting an image link (checked live). Pictures saved only on this computer can't go on with
+the free server; those are listed "by hand".
 
 ## 3. Ask where, show, then wait for a yes
 - Ask which board it goes in: `list_boards` / `search_boards`, then offer the user's own boards or Home. Never invent a
   parent board or a folder structure; the skill is used by many people and teams.
-- Show the summary line from step 2 and the board title (they can rename it). Build nothing until they say yes.
+- If the user has their **own pre-production template** board, offer `--template <board>`: it is duplicated and the
+  plan's columns go into the template's columns with the same title, which already sit on the canvas. Columns it
+  doesn't have are added. (The template's own cards are copied too and count.)
+- Show the summary from step 2 and the board title (they can rename it). Build nothing until they say yes.
 
 ## 4. Build it
-In this order, writing `$JOB/milanote-sent.json` after **every** step (so a dropped connection resumes, never duplicates):
-1. `create_board(title, parent_board_id?)` → `board_id`, `board_url`.
-2. For each plan column, in **reverse** plan order (new columns stack on top of the Unsorted panel, so the last one added
-   ends up first): `add_column(board_id, title)` → `column_id`; if it has a colour, `set_card_color(board_id, column_id, color)`.
-3. For each plan card, by type: `add_link(board_id, url)`, `add_note(board_id, text)`, `add_todo_list(board_id, title, tasks)`
-   → `card_id`; then `move_card(board_id, card_id, to_column_id)`; if it has a colour, `set_card_color`.
-   Cards land at the top of a column, so add each column's cards in **reverse** plan order to keep the plan's order.
-   Calls to different columns can run in parallel; moves into the same column must go one after another.
+```bash
+python3 $CORE/scripts/milanote_build.py <same file> --job $JOB [--parent <board>] [--template <board>] --yes
+```
+It writes `$JOB/milanote-sent.json` after **every** step. Run it again after a dropped connection: it carries on and
+never doubles a card (before retrying an add it checks whether the card arrived anyway). At the end it checks the live
+board (every card in its column) and writes `$JOB/milanote-report.json`. Live test: a shoot list took 9 calls in 34 s;
+expect about a minute per 15 cards.
 
 Everything lands in the board's **Unsorted panel**: the server can't place columns on the canvas. Tell the user to drag
-the columns out onto the canvas (it keeps their order and cards).
+the columns onto the canvas; the legend lists the order. (With `--template` the matched columns are already there.)
 
-**Size:** each card is 2 to 3 calls (add, move, colour), so a 17-card board took about 50 calls in the live test. Milanote's
-free plan allows 100 cards in the whole account; if step 2's summary shows a WARNING, say so before building and offer
-to split the board or leave some columns out.
+## 5. Building with the tools instead (hosted connector, or no local server)
+Follow the plan file in this order, writing `milanote-sent.json` after every step:
+1. `create_board(title, parent_board_id?)`.
+2. Columns in **reverse** plan order (each new one stacks on top of Unsorted): `add_column`, then `set_card_color`.
+3. Each column's cards in **reverse** plan order (a moved card goes to the top of its column): `add_note` / `add_link`
+   (link and image cards both) / `add_todo_list` → `move_card(to_column_id)` → `set_card_color`. If an `add_link`
+   with `fallback_image` comes back with no title, add the picture too. Calls to different columns can run in parallel;
+   moves into the same column go one after another.
 
 `milanote-sent.json`: `{"board_id": "...", "board_url": "...", "columns": {"<plan column id>": "<column_id>"}, "cards": {"<plan card id>": "<card_id>"}}`
 
-## 5. Again later (a new draft, more references)
-Rebuild the plan, then `python3 $CORE/scripts/milanote_plan.py --pending $JOB/milanote-plan.json --sent $JOB/milanote-sent.json`
-lists only the columns and cards that aren't on the board yet; add those to the same board. Change an existing card
+## 6. Again later (a new draft, more references)
+Run `milanote_build.py` again with the same `--job`: it adds only what isn't on the board yet, to the same board.
+(By hand: `milanote_plan.py --pending $JOB/milanote-plan.json --sent $JOB/milanote-sent.json`.) Change an existing card
 (`edit_note`) only when the user asks.
 
 ## Rules
 - Never `publish_board`, `invite_editor`, `remove_editor`, `trash_cards` or `unpublish_board` unless the user asks for that
   exact thing.
 - Board text follows the job's language; the writer's words stay exactly as written.
-- Report the board link and the by-hand list when done.
+- Report the board link, the layout used (if not full), the cards left on the account and the by-hand list when done.

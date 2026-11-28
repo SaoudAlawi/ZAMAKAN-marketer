@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turn a skill's output into a Milanote board plan for pre-production: columns and cards (links, notes, to-do lists),
-in the order a team works. Claude then builds the board with the Milanote MCP tools (see references/milanote.md);
-this script never talks to Milanote itself, so it runs anywhere and is tested offline.
+in the order a team works. milanote_build.py builds it in one command (or Claude does, with the Milanote MCP tools; see
+references/milanote.md); this script never talks to Milanote itself, so it runs anywhere and is tested offline.
 
 Reads (the kind is detected from the file):
   references.json   reference scout  → brief & recommendation · one column per territory (references as link + note)
@@ -13,11 +13,13 @@ Reads (the kind is detected from the file):
   plan.json         documentary      → shoot list as to-dos, waiting on access first
 
 Usage:
-  python milanote_plan.py <file> [--out milanote-plan.json] [--title "Board title"]
+  python milanote_plan.py <file> [--out milanote-plan.json] [--title "Board title"] [--room N]   # N: cards left
   python milanote_plan.py --pending milanote-plan.json --sent milanote-sent.json    # cards not on the board yet
 
-The plan (zamakan-milanote-plan/1): {board: {title}, columns: [{id, title, color?}], cards: [{id, type: note|link|todo,
-column, text | url | title+tasks, color?}], manual: [what to drag in by hand (images: the free MCP server can't upload)]}.
+The plan (zamakan-milanote-plan/2): {board: {title}, density, columns: [{id, title, color?}], cards: [{id,
+type: note|link|image|todo, column, text | url (+ fallback_image) | title+tasks [{text, due_date?}], color?, legend?}],
+manual: [pictures saved only on this computer, to drag in by hand]}. Link and image cards are both made with add_link:
+a picture's own address becomes a real image card. fit() shrinks a plan to the cards left on a free account.
 Card ids are stable (built from the content, e.g. ref:R03:link), so a rerun only adds what is new.
 """
 import argparse
@@ -37,7 +39,16 @@ L = {"en": {"brief": "Brief & recommendation", "patterns": "Patterns & white spa
             "risks": "Watch-outs", "white": "White space", "in_scenes": "scenes", "pages": "pages", "gear": "Gear",
             "budget": "Budget", "local": "Local", "ai": "AI", "how": "How", "yours": "Your words", "ours": "To decide",
             "pending": "waiting on access", "refused": "refused", "confirmed": "confirmed", "upload": "Drag in by hand",
-            "gap": "Your story doesn't say this yet."},
+            "gap": "Your story doesn't say this yet.", "legend": "How to read this board", "from": "Made from",
+            "drag": "Drag the columns from the Unsorted panel onto the canvas, in this order.",
+            "key": {"scout": ["green: brief and recommendation", "purple: one territory per column, best first",
+                              "deep blue: sparks from other categories", "yellow: white space", "orange: before kickoff"],
+                    "shots": ["brown: the look", "cyan: one technique per column", "pink: people to brief",
+                              "orange: prep (tick as you go)"],
+                    "story": ["blue: the writer's own words, unchanged", "yellow: our questions (never story)",
+                              "orange: what the story doesn't say yet"],
+                    "breakdown": ["yellow: day scenes", "deep blue: night", "orange: dawn or dusk"],
+                    "shoots": ["orange: waiting on access", "red: refused", "green: confirmed"]}},
      "ar": {"brief": "الموجز والتوصية", "patterns": "الأنماط والفراغات", "sparks": "شرارات من بعيد", "kickoff": "قبل الانطلاق",
             "more": "مراجع أخرى", "look": "المظهر", "people": "من نكلّف", "production": "الإنتاج", "prep": "التحضير",
             "story": "القصة", "chars": "الشخصيات", "places": "الأماكن", "questions": "أسئلة مفتوحة", "scenes": "المشاهد",
@@ -45,12 +56,19 @@ L = {"en": {"brief": "Brief & recommendation", "patterns": "Patterns & white spa
             "thesis": "الفكرة", "exec": "تنفيذات", "risks": "انتبه", "white": "فراغات", "in_scenes": "مشاهد",
             "pages": "صفحات", "gear": "المعدات", "budget": "الميزانية", "local": "محلياً", "ai": "ذكاء اصطناعي",
             "how": "كيف", "yours": "كلماتك", "ours": "للقرار", "pending": "بانتظار الموافقة", "refused": "مرفوض",
-            "confirmed": "مؤكد", "upload": "اسحبها يدوياً", "gap": "قصتك لا تقول هذا بعد."}}
+            "confirmed": "مؤكد", "upload": "اسحبها يدوياً", "gap": "قصتك لا تقول هذا بعد.", "legend": "كيف تقرأ هذه اللوحة",
+            "from": "صُنعت من", "drag": "اسحب الأعمدة من لوحة «غير مرتّب» إلى مساحة العمل بهذا الترتيب.",
+            "key": {"scout": ["أخضر: الموجز والتوصية", "بنفسجي: منطقة لكل عمود، الأفضل أولاً", "أزرق داكن: شرارات من فئات أخرى",
+                              "أصفر: فراغات", "برتقالي: قبل الانطلاق"],
+                    "shots": ["بني: المظهر", "سماوي: أسلوب لكل عمود", "وردي: من نكلّف", "برتقالي: التحضير"],
+                    "story": ["أزرق: كلمات الكاتب كما هي", "أصفر: أسئلتنا (وليست قصة)", "برتقالي: ما لا تقوله القصة بعد"],
+                    "breakdown": ["أصفر: مشاهد النهار", "أزرق داكن: الليل", "برتقالي: الفجر أو الغروب"],
+                    "shoots": ["برتقالي: بانتظار الموافقة", "أحمر: مرفوض", "أخضر: مؤكد"]}}}
 
 
 class Plan:
     def __init__(self, kind, title, source, lang="en"):
-        self.d = {"schema": "zamakan-milanote-plan/1", "kind": kind, "source": source, "lang": lang,
+        self.d = {"schema": "zamakan-milanote-plan/2", "kind": kind, "source": source, "lang": lang,
                   "board": {"title": title}, "columns": [], "cards": [], "manual": []}
 
     def column(self, cid, title, color=None):
@@ -63,16 +81,27 @@ class Plan:
     def note(self, cid, column, text, color=None):
         return self._card({"id": cid, "type": "note", "column": column, "text": text.strip()}, color)
 
-    def link(self, cid, column, url, color=None):
+    def link(self, cid, column, url, color=None, image=None):
+        """A link card (Milanote shows the page's own preview). `image`: a picture to add instead when Milanote
+        can't read the page (no title or preview came back)."""
         if url and re.match(r"https?://", url):
-            self._card({"id": cid, "type": "link", "column": column, "url": url}, color)
+            card = {"id": cid, "type": "link", "column": column, "url": url}
+            if image and re.match(r"https?://", image):
+                card["fallback_image"] = image
+            self._card(card, color)
+
+    def image(self, cid, column, url):
+        """A real image card: Milanote copies the picture from a public URL, as when you paste an image link."""
+        if url and re.match(r"https?://", url):
+            self._card({"id": cid, "type": "image", "column": column, "url": url}, None)
 
     def todo(self, cid, column, title, tasks, color=None):
-        tasks = [t for t in (str(x).strip() for x in tasks) if t]
+        tasks = [t if isinstance(t, dict) else {"text": str(t)} for t in tasks]
+        tasks = [{**t, "text": t["text"].strip()[:300]} for t in tasks if str(t.get("text", "")).strip()]
         for i in range(0, len(tasks), MAX_TASKS):  # split long lists so none goes over Milanote's limit
             part = tasks[i:i + MAX_TASKS]
             self._card({"id": cid if i == 0 else f"{cid}:{i // MAX_TASKS + 1}", "type": "todo", "column": column,
-                        "title": title, "tasks": [{"text": t[:300]} for t in part]}, color)
+                        "title": title, "tasks": part}, color)
 
     def manual(self, what, path=None):
         self.d["manual"].append({"what": what, **({"file": path} if path else {})})
@@ -90,6 +119,17 @@ def lines(*parts):
 def bullets(label, items):
     items = [i for i in (items or []) if i]
     return (f"{label}:\n" + "\n".join(f"• {i}" for i in items)) if items else ""
+
+
+def legend(p):
+    """First card of the first column: what the board is and its colour key (dropped first when room is short)."""
+    t = L[p.d["lang"]]
+    order = " → ".join(c["title"] for c in p.d["columns"])
+    text = lines(t["legend"], bullets("", t["key"].get(p.d["kind"], [])).lstrip(":\n"), f"{t['drag']}\n{order}",
+                 f"{t['from']}: {p.d['source']}")
+    first = p.d["columns"][0]["id"] if p.d["columns"] else None
+    p.d["cards"].insert(0, {"id": "legend", "type": "note", "column": first, "text": text, "color": "grey", "legend": True})
+    return p
 
 
 # ---------- reference scout
@@ -144,12 +184,12 @@ def from_references(run, src):
     if tasks:
         c = p.column("kickoff", t["kickoff"], "orange")
         p.todo("kickoff:tasks", c, t["kickoff"], tasks, "orange")
-    return p
+    return legend(p)
 
 
 def ref_cards(p, r, code, column, spark=False):
     url = next((u["url"] for u in r.get("urls", []) if u.get("verified")), (r.get("urls") or [{}])[0].get("url"))
-    p.link(f"ref:{r['id']}:link", column, url)
+    p.link(f"ref:{r['id']}:link", column, url, image=(r.get("thumbnail") or {}).get("url"))
     head = f"{code} · {r['brand']} · {r['title']}" + (f" ({r['year']})" if r.get("year") else "")
     card = r.get("card", {})
     p.note(f"ref:{r['id']}:note", column, lines(head, card.get("idea"), card.get("why_relevant") and f"→ {card['why_relevant']}",
@@ -178,7 +218,7 @@ def from_shots(run, src):
         c = p.column("look", t["look"], "brown")
         p.note("look", c, lines(look.get("summary"), look.get("summary_ar"), bullets("", look.get("traits")).lstrip(":\n"),
                                 look.get("palette") and "Palette: " + " ".join(look["palette"])), "brown")
-        p.manual("Contact sheet / palette image from the shot board", "board.png")
+        p.manual("Contact sheet and palette from the shot board (saved on this computer)", "board.png")
     placed = set()
     for g in run.get("groups", []):
         title = g.get("title") or g.get("technique") or "Shots"
@@ -207,15 +247,18 @@ def from_shots(run, src):
     if tasks:
         c = p.column("prep", t["prep"], "orange")
         p.todo("prep:tasks", c, t["prep"], tasks, "orange")
-    if any(s.get("stills") for s in shots.values()):
-        p.manual("Stills (the free Milanote server can't upload images): drag them from the job's thumbs/ folder", "thumbs/")
-    return p
+    if any((s.get("thumbnail") or {}).get("local") and not (s.get("thumbnail") or {}).get("url") for s in shots.values()):
+        p.manual("Stills saved on this computer only: drag them in from the job's thumbs/ folder", "thumbs/")
+    return legend(p)
 
 
 def shot_cards(p, s, column):
     t = L["en"]
     url = next((u["url"] for u in s.get("urls", []) if u.get("kind") == "video"), s["urls"][0]["url"])
-    p.link(f"shot:{s['id']}:link", column, at_time(url, s.get("timestamp")))
+    p.link(f"shot:{s['id']}:link", column, at_time(url, s.get("timestamp")), image=(s.get("thumbnail") or {}).get("url"))
+    still = next((x for x in s.get("stills", []) if isinstance(x, str) and re.match(r"https?://", x)), None)
+    if still:
+        p.image(f"shot:{s['id']}:still", column, still)  # the frame itself, as a real picture
     cr = s.get("credits") or {}
     who = " · ".join(f"{k.upper() if k == 'dop' else k.capitalize()}: {', '.join(v)}" for k, v in cr.items() if v and k in ("director", "dop"))
     pr = s.get("production") or {}
@@ -257,7 +300,7 @@ def from_story(sm, src):
     if qs:
         c = p.column("questions", t["questions"], "orange")
         p.todo("questions", c, t["questions"], qs, "orange")
-    return p
+    return legend(p)
 
 
 def working_title(sm):
@@ -292,7 +335,8 @@ def from_script(sc, src):
     c = p.column("scenes", t["scenes"], "purple")
     for s in sc["scenes"]:
         who = sorted({n for n, ss in cast.items() if s["n"] in ss})
-        p.note(f"scene:{s['n']}", c, lines(f"{s['n']} · {s['heading']}", who and "· " + "، ".join(who) if lang == "ar" else who and "· " + ", ".join(who)))
+        p.note(f"scene:{s['n']}", c, lines(f"{s['n']} · {s['heading']}", who and "· " + "، ".join(who) if lang == "ar" else who and "· " + ", ".join(who)),
+               time_color(s.get("time")))
     places = OrderedDict()
     for s in sc["scenes"]:
         key = (s.get("place") or s["heading"]).strip()
@@ -306,7 +350,17 @@ def from_script(sc, src):
         c = p.column("cast", t["cast"], "pink")
         for n, ss in sorted(cast.items(), key=lambda kv: -len(kv[1])):
             p.note(f"cast:{n}", c, f"{n} · {len(ss - {None})} {t['in_scenes']}")
-    return p
+    return legend(p)
+
+
+TIMES = {"yellow": ("day", "نهار", "صباح", "ظهر", "morning", "afternoon"), "deep_blue": ("night", "ليل", "مساء", "evening"),
+         "orange": ("dawn", "dusk", "فجر", "غروب", "سحر", "sunset", "sunrise", "magic")}
+
+
+def time_color(time):
+    """Scene cards coloured by time of day, so a glance shows the night shoots."""
+    t = (time or "").strip().lower()
+    return next((c for c, words in TIMES.items() if any(w in t for w in words)), None) if t else None
 
 
 def from_shoot_plan(plan, src):
@@ -319,8 +373,17 @@ def from_shoot_plan(plan, src):
         if items:
             label = t["pending"] if status == "pending" else t["refused"] if status == "no" else t["confirmed"]
             p.todo(f"shoots:{status}", c, f"{t['shoots']} · {label}",
-                   [" · ".join(x for x in (it["what"], it.get("where"), it.get("who"), it.get("when"), it.get("needs")) if x) for it in items], color)
-    return p
+                   [task_with_date(it) for it in items], color)
+    return legend(p)
+
+
+def task_with_date(it):
+    """A shoot-list task; a date in `when` (YYYY-MM-DD) becomes its due date, so Milanote reminds the team."""
+    task = {"text": " · ".join(x for x in (it["what"], it.get("where"), it.get("who"), it.get("when"), it.get("needs")) if x)}
+    m = re.search(r"\b(20\d\d-[01]\d-[0-3]\d)\b", str(it.get("when") or ""))
+    if m:
+        task["due_date"] = m.group(1)
+    return task
 
 
 def detect(d):
@@ -353,23 +416,124 @@ def check(plan):
             errs.append(f"card {card['id']}: colour {card['color']}")
         if card["type"] == "todo" and not 1 <= len(card["tasks"]) <= MAX_TASKS:
             errs.append(f"card {card['id']}: 1 to {MAX_TASKS} tasks")
+        if card["type"] == "todo":
+            errs += [f"card {card['id']}: due date {t['due_date']}" for t in card["tasks"]
+                     if t.get("due_date") and not re.fullmatch(r"\d{4}-\d\d-\d\d", t["due_date"])]
+        if card["type"] in ("link", "image") and not re.match(r"https?://", card.get("url", "")):
+            errs.append(f"card {card['id']}: url")
+        if card["type"] not in ("note", "link", "image", "todo"):
+            errs.append(f"card {card['id']}: type {card['type']}")
     return errs
 
 
-FREE_PLAN_CARDS = 100   # Milanote free plan: 100 cards in the whole account (notes, links, to-dos; columns may count)
+FREE_PLAN_CARDS = 100   # Milanote free plan: 100 cards in the whole account
 FREE_PLAN_WARN = 80
+# What Milanote counts against that limit (checked live with get_usage, 2026-11-28): notes, links, images, files and
+# to-do lists, one each however many tasks. Columns, boards, tasks inside a list, lines and comments are free.
+COUNTED = {"note", "link", "image", "todo"}
+DENSITY = ["full", "grouped", "no pictures", "key links", "text only"]
 
 
-def summary(plan):
+def cost(plan):
+    """Cards this plan adds to the account's count (a link that falls back to its picture may add one more)."""
+    return sum(c["type"] in COUNTED for c in plan["cards"])
+
+
+def fit(plan, room):
+    """The richest version of the plan that fits `room` cards: full → grouped (notes in a run merged, questions as
+    one to-do list) → no pictures (legend and image cards dropped) → key links (one link card per column, the other
+    addresses written into the notes) → text only (every address in the notes).
+    Nothing the writer or a source said is lost on the way; only how many cards carry it. Returns (plan, level)."""
+    level = 0
+    p = json.loads(json.dumps(plan))
+    while room is not None and cost(p) > room and level < len(DENSITY) - 1:
+        level += 1
+        p = [None, grouped, no_pictures, key_links, text_only][level](p)
+    p["density"] = DENSITY[level]
+    return p, level
+
+
+def grouped(plan):
+    out, run = [], []
+
+    def flush():
+        if not run:
+            return
+        if len(run) == 1:
+            out.append(run[0])
+        elif run[0].get("color") == "yellow":  # questions: one tickable list
+            out.append({"id": run[0]["id"] + f"+{len(run) - 1}", "type": "todo", "column": run[0]["column"],
+                        "title": None, "tasks": [{"text": c["text"][:300]} for c in run], "color": "yellow"})
+        else:
+            out.append({**run[0], "id": run[0]["id"] + f"+{len(run) - 1}", "text": "\n\n".join(c["text"] for c in run)})
+        run.clear()
+
+    for c in plan["cards"]:
+        same = run and c["type"] == "note" and not c.get("legend") and c["column"] == run[-1]["column"] \
+            and c.get("color") == run[-1].get("color") and len(run) < MAX_TASKS
+        if c["type"] == "note" and not c.get("legend") and (same or not run):
+            run.append(c)
+            continue
+        flush()
+        if c["type"] == "note" and not c.get("legend"):
+            run.append(c)
+        else:
+            out.append(c)
+    flush()
+    plan["cards"] = out
+    for c in out:
+        if c["type"] == "todo" and not c.get("title"):
+            c.pop("title", None)
+    return plan
+
+
+def no_pictures(plan):
+    plan["cards"] = [c for c in plan["cards"] if c["type"] != "image" and not c.get("legend")]
+    for c in plan["cards"]:
+        c.pop("fallback_image", None)
+    return plan
+
+
+def key_links(plan):
+    return text_only(plan, keep=1)
+
+
+def text_only(plan, keep=0):
+    out, pending_urls, kept = [], {}, Counter()
+    for c in plan["cards"]:
+        if c["type"] == "link":
+            if kept[c["column"]] < keep:
+                kept[c["column"]] += 1
+                out.append(c)
+            else:
+                pending_urls.setdefault(c["column"], []).append(c["url"])
+            continue
+        urls = pending_urls.pop(c["column"], None)
+        if urls and c["type"] == "note":
+            c = {**c, "text": lines(c["text"], *urls)}
+        elif urls:
+            out.append({"id": f"links:{c['column']}:{len(out)}", "type": "note", "column": c["column"], "text": "\n".join(urls)})
+        out.append(c)
+    for col, urls in pending_urls.items():
+        out.append({"id": f"links:{col}", "type": "note", "column": col, "text": "\n".join(urls)})
+    plan["cards"] = out
+    return grouped(plan)
+
+
+def summary(plan, room=None):
     n = Counter(c["type"] for c in plan["cards"])
-    s = (f"Board «{plan['board']['title']}» · {len(plan['columns'])} columns · {len(plan['cards'])} cards "
-         f"({n['link']} links, {n['note']} notes, {n['todo']} to-do lists)")
+    s = (f"Board «{plan['board']['title']}» · {len(plan['columns'])} columns · {cost(plan)} cards "
+         f"({n['link']} links, {n['image']} pictures, {n['note']} notes, {n['todo']} to-do lists)")
+    if plan.get("density") and plan["density"] != "full":
+        s += f" · layout: {plan['density']} (to fit the room left)"
     if plan["manual"]:
         s += f" · {len(plan['manual'])} to drag in by hand"
-    total = len(plan["cards"]) + len(plan["columns"])
-    if total > FREE_PLAN_WARN:
-        s += (f" · WARNING: {total} cards and columns; Milanote's free plan stops at {FREE_PLAN_CARDS} cards per account, "
-              "so check the user's plan (or split the board) before building")
+    if room is not None and cost(plan) > room:
+        s += (f" · DOES NOT FIT: {room} cards left on this Milanote account; free some cards, upgrade, or leave "
+              "columns out")
+    elif room is None and cost(plan) > FREE_PLAN_WARN:
+        s += (f" · WARNING: {cost(plan)} cards; Milanote's free plan stops at {FREE_PLAN_CARDS} cards per account, "
+              "so check the room left (milanote_build.py shows it) before building")
     return s
 
 
@@ -386,6 +550,7 @@ def main():
     ap.add_argument("--title")
     ap.add_argument("--pending", help="a milanote-plan.json")
     ap.add_argument("--sent", help="the milanote-sent.json written while building the board")
+    ap.add_argument("--room", type=int, help="cards left on the Milanote account: the plan is made to fit")
     a = ap.parse_args()
     if a.pending:
         plan = json.loads(Path(a.pending).read_text(encoding="utf-8"))
@@ -404,6 +569,7 @@ def main():
     plan = detect(d)(d, src.name).d
     if a.title:
         plan["board"]["title"] = a.title
+    plan, _ = fit(plan, a.room)
     errs = check(plan)
     for e in errs:
         print("  ERROR", e)
@@ -411,7 +577,7 @@ def main():
         sys.exit(1)
     out = Path(a.out) if a.out else src.with_name("milanote-plan.json")
     out.write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"OK: {summary(plan)} → {out}")
+    print(f"OK: {summary(plan, a.room)} → {out}")
     for m in plan["manual"]:
         print(f"  by hand: {m['what']}")
 

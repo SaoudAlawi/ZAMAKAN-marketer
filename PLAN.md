@@ -369,6 +369,16 @@ breakdown (scenes → locations → cast), documentary shoot list (to-dos, pendi
 card order all right (user checked); `--pending` then reported 0 left. Fixes from the test: columns are added in reverse
 (they stack on top of Unsorted), the user drags them from Unsorted to the canvas, and the summary warns near the free
 plan's 100-card limit (about 3 calls per card).
+**Upgrade (2026-11-28, "state of the art" boards):** `milanote_build.py` builds a whole board in one command through
+the server's own Python API (`milanote_api_mcp.call`, its documented scripting route): dry run reads the room left
+(`get_usage`), `--yes` builds with retries, never doubles a card after a dropped answer, resumes, checks the live board
+and writes `milanote-report.json`; `--template` reuses the user's own template's columns (already on the canvas).
+Found live: Milanote counts only notes, links, images, files and to-do lists (columns, boards, tasks are free), and a
+link to a picture's own address becomes a **real image card** (Milanote copies it). Plans (schema /2) now carry a legend
+card, stills and thumbnail fallbacks as pictures, scene cards coloured by time of day, shoot-list due dates, and
+`fit()` steps the layout down (full → grouped → no pictures → key links → text only) to the room left without losing
+any words. Live test: shoot list with due dates, 9 calls in 34 s, rerun added 0. Not yet live: the picture fallback and
+`--template` (the account had 4 cards left; offline tests cover both).
 
 ## 4. Build steps & test gates (Feature 1)
 
@@ -418,6 +428,7 @@ The no-skill baseline did several generic things worth building into the skill:
 
 - 2026-11-28: Milanote (§3f): every skill can build a pre-production board through the self-hosted Milanote MCP server; plan builder + protocol + tests; live test pending on the user's computer.
 - 2026-11-28: Milanote live test passed (story map board, 17 cards); columns now added in reverse, Unsorted-panel note, free-plan card warning.
+- 2026-11-28: Milanote boards upgraded: one-command builder (`milanote_build.py`), real picture cards, legend, fit-to-room layouts, template reuse, due dates; plugin 1.10.0.
 
 - 2026-11-17: Scout: `social.py` for TikTok, Instagram, Vimeo and YouTube posts, after studying Agent Reach (MIT): public routes first, the user's own login only on their computer, honest wall codes; verify keeps walled posts unverified (not rejected); shot scout lists Vimeo accounts with it; yt-dlp added (optional). 298 tests pass.
 - 2026-11-11: Script desk: English lines in an Arabic template now read left to right.
