@@ -36,7 +36,8 @@ L = {"en": {"brief": "Brief & recommendation", "patterns": "Patterns & white spa
             "shoots": "Shoot list", "rec": "Recommendation", "why": "Why", "thesis": "Thesis", "exec": "Executions",
             "risks": "Watch-outs", "white": "White space", "in_scenes": "scenes", "pages": "pages", "gear": "Gear",
             "budget": "Budget", "local": "Local", "ai": "AI", "how": "How", "yours": "Your words", "ours": "To decide",
-            "pending": "waiting on access", "refused": "refused", "confirmed": "confirmed", "upload": "Drag in by hand"},
+            "pending": "waiting on access", "refused": "refused", "confirmed": "confirmed", "upload": "Drag in by hand",
+            "gap": "Your story doesn't say this yet."},
      "ar": {"brief": "الموجز والتوصية", "patterns": "الأنماط والفراغات", "sparks": "شرارات من بعيد", "kickoff": "قبل الانطلاق",
             "more": "مراجع أخرى", "look": "المظهر", "people": "من نكلّف", "production": "الإنتاج", "prep": "التحضير",
             "story": "القصة", "chars": "الشخصيات", "places": "الأماكن", "questions": "أسئلة مفتوحة", "scenes": "المشاهد",
@@ -44,7 +45,7 @@ L = {"en": {"brief": "Brief & recommendation", "patterns": "Patterns & white spa
             "thesis": "الفكرة", "exec": "تنفيذات", "risks": "انتبه", "white": "فراغات", "in_scenes": "مشاهد",
             "pages": "صفحات", "gear": "المعدات", "budget": "الميزانية", "local": "محلياً", "ai": "ذكاء اصطناعي",
             "how": "كيف", "yours": "كلماتك", "ours": "للقرار", "pending": "بانتظار الموافقة", "refused": "مرفوض",
-            "confirmed": "مؤكد", "upload": "اسحبها يدوياً"}}
+            "confirmed": "مؤكد", "upload": "اسحبها يدوياً", "gap": "قصتك لا تقول هذا بعد."}}
 
 
 class Plan:
@@ -231,7 +232,11 @@ def from_story(sm, src):
     beats_def = beat_names(sm.get("structure"), lang)
     p = Plan("story", working_title(sm), src, lang)
     c = p.column("story", t["story"], "blue")
-    p.note("story", c, sm["story"], "blue")
+    blocks = [b for b in sm["story"].split("\n\n") if b.strip()]
+    if len(sm["story"]) > 1500 and len(blocks) > 1:  # a long, growing story: its first idea here, the rest sits on the beats
+        p.note("story", c, blocks[0] + "\n…", "blue")
+    else:
+        p.note("story", c, sm["story"], "blue")
     if sm.get("characters"):
         c = p.column("characters", t["chars"], "pink")
         for ch in sm["characters"]:
@@ -240,6 +245,8 @@ def from_story(sm, src):
         c = p.column(f"beat:{bid}", beats_def.get(bid, bid), "purple")
         for k, f in enumerate(b.get("fragments", []), 1):
             p.note(f"beat:{bid}:f{k}", c, f"«{f}»", "blue")  # the writer's own words
+        if not b.get("fragments"):
+            p.note(f"beat:{bid}:gap", c, t["gap"], "orange")  # not in the story yet (amber in the Word template)
         for k, q in enumerate(b.get("questions", []), 1):
             p.note(f"beat:{bid}:q{k}", c, q, "yellow")  # our questions: never their story
     if sm.get("places"):

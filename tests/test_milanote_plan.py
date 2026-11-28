@@ -40,6 +40,8 @@ def test_story_board_keeps_writer_words_and_marks_questions():
     frags = [c for c in plan["cards"] if ":f" in c["id"]]
     assert frags and all(c["text"].strip("«»") in sm["story"] for c in frags), "writer's words, unchanged"
     assert all(c["color"] == "blue" for c in frags)
+    gaps = [b for b, v in sm["beats"].items() if not v.get("fragments")]
+    assert all(any(c["id"] == f"beat:{b}:gap" for c in plan["cards"]) for b in gaps)
     qs = [c for c in plan["cards"] if ":q" in c["id"]]
     assert qs and all(c["color"] == "yellow" for c in qs)
 
