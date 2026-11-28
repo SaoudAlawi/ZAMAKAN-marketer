@@ -65,8 +65,12 @@ python3 $CORE/scripts/milanote_build.py <same file> --job $JOB [--parent <board>
 ```
 It writes `$JOB/milanote-sent.json` after **every** step. Run it again after a dropped connection: it carries on and
 never doubles a card (before retrying an add it checks whether the card arrived anyway). At the end it checks the live
-board (every card in its column) and writes `$JOB/milanote-report.json`. Live test: a shoot list took 9 calls in 34 s;
-expect about a minute per 15 cards.
+board (every card in its column) and writes `$JOB/milanote-report.json`. A resumed board keeps the layout it was first
+built with (so card ids, and the board, stay the same).
+**Speed:** about 3 calls per card, each a few seconds when Milanote is quick and up to a minute or more when it is slow
+(it then times out and the builder waits and retries, up to five times). In the live run a 15-card board took a few
+minutes and a 44-card board with pictures took an hour. **Run it in the background** and tell the user; if it stops
+after five timeouts, run the same command again later: it carries on where it stopped.
 
 Everything lands in the board's **Unsorted panel**: the server can't place columns on the canvas. Tell the user to drag
 the columns onto the canvas; the legend lists the order. (With `--template` the matched columns are already there.)

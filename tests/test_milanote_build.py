@@ -208,3 +208,53 @@ def test_cli_refuses_when_it_cannot_fit(tmp_path, monkeypatch):
     except SystemExit as e:
         assert "doesn't fit" in str(e)
     assert ml.calls == ["get_usage"] and not ml.boards
+
+
+def test_resume_keeps_the_first_layout(tmp_path, monkeypatch, capsys):
+    """Built tight (grouped), resumed with plenty of room: the layout must not change, or ids change and cards double."""
+    ml = FakeMilanote()
+    ml.close = lambda: None
+    monkeypatch.setattr(B, "connect", lambda: ml)
+    src = str(REPO / "tests/fixtures/story_map_al_mirsah.json")
+    monkeypatch.setattr(sys, "argv", ["milanote_build.py", src, "--job", str(tmp_path), "--room", "14", "--yes"])
+    B.main()
+    first = json.loads((tmp_path / "milanote-plan.json").read_text(encoding="utf-8"))["density"]
+    notes = len([c for c in ml.get_board(next(iter(ml.boards)))["cards"] if c["type"] != "column"])
+    monkeypatch.setattr(sys, "argv", ["milanote_build.py", src, "--job", str(tmp_path), "--room", "90", "--yes"])
+    B.main()
+    assert json.loads((tmp_path / "milanote-plan.json").read_text(encoding="utf-8"))["density"] == first != "full"
+    assert len([c for c in ml.get_board(next(iter(ml.boards)))["cards"] if c["type"] != "column"]) == notes
+
+
+def test_gives_up_cleanly_and_resumes(tmp_path, monkeypatch):
+    class Down(FakeMilanote):
+        def add_note(self, board_id, text):
+            if self.down:
+                raise Err("Milanote did not answer: Timeout.")
+            return super().add_note(board_id, text)
+    ml = Down()
+    ml.down = False
+    ml.close = lambda: None
+    calls = {"n": 0}
+    orig = ml.add_note
+
+    def flaky(board_id, text):
+        calls["n"] += 1
+        if calls["n"] > 3:
+            ml.down = True
+        return orig(board_id, text)
+    ml.add_note = flaky
+    monkeypatch.setattr(B, "connect", lambda: ml)
+    monkeypatch.setattr(B.time, "sleep", lambda *_: None)
+    src = str(REPO / "tests/fixtures/story_map_al_mirsah.json")
+    monkeypatch.setattr(sys, "argv", ["milanote_build.py", src, "--job", str(tmp_path), "--room", "90", "--yes"])
+    try:
+        B.main()
+        raise AssertionError("should stop")
+    except SystemExit as e:
+        assert str(e).startswith("STOPPED:") and "Run the same command again" in str(e)
+    ml.down = False
+    calls["n"] = -999
+    B.main()
+    notes = [c["text"] for c in ml.get_board(next(iter(ml.boards)))["cards"] if c["type"] == "note"]
+    assert len(notes) == len(set(notes))

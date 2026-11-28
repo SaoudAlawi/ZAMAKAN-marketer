@@ -379,6 +379,14 @@ card, stills and thumbnail fallbacks as pictures, scene cards coloured by time o
 `fit()` steps the layout down (full → grouped → no pictures → key links → text only) to the room left without losing
 any words. Live test: shoot list with due dates, 9 calls in 34 s, rerun added 0. Not yet live: the picture fallback and
 `--template` (the account had 4 cards left; offline tests cover both).
+**Full live run (2026-11-28):** a documentary brief ("a deaf person trying to find a job") through all three skills:
+reference scout (17 refs verified, 3 territories), shot scout (16 shots, 5 groups), script desk documentary (story map
+doc-character 52 min, shoot list), then four Milanote boards nested in one pre-production board: look 44 cards with 4 real
+pictures, references 19 (key links), story map 15, shoot list 2; all checked live, 0 missing, nothing doubled.
+Found: Milanote timed out often (the 44-card board took an hour; the references board stopped twice after five
+timeouts and resumed cleanly). Fixed: longer retry waits (up to 90 s), a resumed board keeps its first layout (else ids
+change and cards double), a clean STOPPED message instead of a traceback, and the guide says to run builds in the
+background. Trashed cards keep counting against the free plan until the trash is emptied in Milanote.
 
 ## 4. Build steps & test gates (Feature 1)
 
@@ -428,6 +436,7 @@ The no-skill baseline did several generic things worth building into the skill:
 
 - 2026-11-28: Milanote (§3f): every skill can build a pre-production board through the self-hosted Milanote MCP server; plan builder + protocol + tests; live test pending on the user's computer.
 - 2026-11-28: Milanote live test passed (story map board, 17 cards); columns now added in reverse, Unsorted-panel note, free-plan card warning.
+- 2026-11-28: full live run (deaf jobseeker documentary): 3 skills → 4 Milanote boards, 80 cards; builder hardened (retries, layout kept on resume, clean stop).
 - 2026-11-28: Milanote boards upgraded: one-command builder (`milanote_build.py`), real picture cards, legend, fit-to-room layouts, template reuse, due dates; plugin 1.10.0.
 
 - 2026-11-17: Scout: `social.py` for TikTok, Instagram, Vimeo and YouTube posts, after studying Agent Reach (MIT): public routes first, the user's own login only on their computer, honest wall codes; verify keeps walled posts unverified (not rejected); shot scout lists Vimeo accounts with it; yt-dlp added (optional). 298 tests pass.

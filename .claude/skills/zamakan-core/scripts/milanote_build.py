@@ -33,7 +33,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import milanote_plan as M  # noqa: E402
 
-RETRY = (3, 8, 20)  # seconds between tries when Milanote doesn't answer
+RETRY = (3, 8, 20, 45, 90)  # seconds between tries when Milanote doesn't answer (it can be slow for minutes)
 TRANSIENT = ("target_error", "timeout", "rate_limited", "internal_error")
 SETUP = ("The Milanote server isn't installed here. On the computer whose Chrome is signed in to Milanote:\n"
          "  uv tool install milanote-api-mcp && milanote-mcp connect\n(see zamakan-core/references/milanote.md)")
@@ -87,8 +87,9 @@ def error_code(err):
 
 # ---------- building
 class Builder:
-    def __init__(self, ml, plan, job, log=print, sleep=time.sleep):
-        self.ml, self.plan, self.job, self.log, self.sleep = ml, plan, Path(job), log, sleep
+    def __init__(self, ml, plan, job, log=print, sleep=None):
+        self.ml, self.plan, self.job, self.log = ml, plan, Path(job), log
+        self.sleep = sleep or (lambda s: time.sleep(s))
         self.sent_path = self.job / "milanote-sent.json"
         self.sent = json.loads(self.sent_path.read_text(encoding="utf-8")) if self.sent_path.exists() else {}
         self.sent.setdefault("columns", {})
@@ -255,7 +256,13 @@ def main():
             room -= sum(1 for c in tb.get("cards", []) if c.get("type") in ("note", "link", "image", "file", "todo_list"))
             room = max(room, 0)
         already = sum(1 for v in sent.get("cards", {}).values() if v)
-        plan, level = M.fit(plan, None if room is None else room + already)
+        prev = job / "milanote-plan.json"
+        if sent.get("board_id") and prev.exists():
+            # the board exists: keep the layout it was built with, so card ids stay the same and nothing doubles
+            density = json.loads(prev.read_text(encoding="utf-8")).get("density", "full")
+            plan, level = M.at_density(plan, density)
+        else:
+            plan, level = M.fit(plan, None if room is None else room + already)
         errs = M.check(plan)
         if errs:
             sys.exit("Plan errors:\n  " + "\n  ".join(errs))
@@ -272,8 +279,13 @@ def main():
             print("Nothing sent yet. Show this to the user; build with --yes once they agree.")
             return
         b = Builder(ml, plan, job)
-        b.build(plan["board"]["title"], a.parent, a.template)
-        rep = b.verify()
+        try:
+            b.build(plan["board"]["title"], a.parent, a.template)
+            rep = b.verify()
+        except Exception as err:  # noqa: BLE001 - Milanote kept timing out: progress is saved, say how to carry on
+            done = sum(1 for v in b.sent["cards"].values() if v)
+            sys.exit(f"STOPPED: Milanote stopped answering ({err}). {done} of {len(plan['cards'])} cards are on the board "
+                     f"and saved in {b.sent_path}. Run the same command again later: it carries on, nothing doubles.")
         (job / "milanote-report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
         ok = not rep["missing"] and not rep["in_wrong_column"]
         print(f"{'OK' if ok else 'CHECK'}: {rep['board_url']} · {rep['cards_on_board']} cards · "

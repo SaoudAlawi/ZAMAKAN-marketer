@@ -453,6 +453,16 @@ def fit(plan, room):
     return p, level
 
 
+def at_density(plan, density):
+    """The plan at a given layout (the one a board was first built with), whatever the room is now."""
+    level = DENSITY.index(density) if density in DENSITY else 0
+    p = json.loads(json.dumps(plan))
+    for i in range(1, level + 1):
+        p = [None, grouped, no_pictures, key_links, text_only][i](p)
+    p["density"] = DENSITY[level]
+    return p, level
+
+
 def grouped(plan):
     out, run = [], []
 
