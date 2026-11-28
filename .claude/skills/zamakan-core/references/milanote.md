@@ -6,7 +6,7 @@ by Cotlet (`milanote-api-mcp`, Elastic 2.0: free for your own use, your own busi
 it talks only to Milanote, keeps only the Milanote cookies, in a file only you can read).
 
 ## 1. Is it connected?
-Look for tools named like `mcp__milanote__create_board`. If they're missing, offer the setup once and carry on without it
+Look for Milanote tools (`create_board`, `add_note`, `add_link`…) under any prefix: `mcp__milanote__…` when the user ran `claude mcp add milanote` on their computer, or a connector name when it was added on claude.ai. If they're missing, offer the setup once and carry on without it
 (the skill's own files are the deliverable either way). Setup runs on **the user's own computer**, where their Chrome is
 signed in to Milanote (a cloud session can't reach it):
 ```bash
@@ -14,7 +14,11 @@ uv tool install milanote-api-mcp          # or: pip install milanote-api-mcp
 milanote-mcp connect                      # reads the Milanote session from Chrome (Chrome asks to allow remote debugging)
 claude mcp add milanote -- uvx milanote-api-mcp mcp
 ```
-Never ask for the user's Milanote password and never sign in for them.
+For **cloud sessions** (claude.ai/code, phone), a server set up with `claude mcp add` on a computer doesn't carry over.
+Cotlet's hosted version does: the user signs in to Milanote on cotlet.dev (7-day trial, then paid; a third party then
+holds access to their Milanote), adds it at claude.ai/customize/connectors and starts a new session. The hosted version
+also has `upload_image`: when it's there, upload the plan's `manual` images instead of listing them.
+Never ask for the user's Milanote password or session cookie, and never sign in for them.
 
 ## 2. Build the plan (no Milanote calls yet)
 ```bash

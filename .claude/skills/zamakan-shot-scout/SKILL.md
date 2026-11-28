@@ -116,7 +116,7 @@ Reply briefly: counts (shots, techniques, sources, verified with evidence levels
 technique groups with one standout shot each, the production headline (budget, the expensive part), where the files
 are, what to watch before the meeting.
 
-**Milanote:** if the Milanote MCP server is connected (tools like `mcp__milanote__create_board`), offer in one line to put this on a pre-production board, and follow `zamakan-core/references/milanote.md` (plan with `zamakan-core/scripts/milanote_plan.py shots.json`).
+**Milanote:** if the Milanote MCP server is connected (Milanote tools such as `create_board`, under any prefix), offer in one line to put this on a pre-production board, and follow `zamakan-core/references/milanote.md` (plan with `zamakan-core/scripts/milanote_plan.py shots.json`).
 
 ## Inspire mode (a viewing programme)
 
