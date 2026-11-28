@@ -101,6 +101,21 @@ class FakeMilanote:
                 out.append({**b["cards"][s], "column_id": cid})
         return {"cards": out}
 
+    def edit_note(self, board_id, card_id, text):
+        self.boards[board_id]["cards"][card_id]["text"] = text
+        return {}
+
+    def place(self, board_id, ids, step=38, y=6):
+        b = self.boards[board_id]
+        for i, cid in enumerate(ids):
+            b["cards"][cid]["section"] = "canvas"
+            b["cards"][cid]["x"] = i * step
+        self.calls.append("place")
+        return len(ids)
+
+    def list_boards(self, parent_board_id=None, limit=50):
+        return {"boards": [{"id": k, "title": v["title"]} for k, v in self.boards.items() if v.get("parent") == parent_board_id]}
+
     def get_usage(self):
         return {"used": self.used, "limit": 100, "unlimited": False}
 
@@ -258,3 +273,40 @@ def test_gives_up_cleanly_and_resumes(tmp_path, monkeypatch):
     B.main()
     notes = [c["text"] for c in ml.get_board(next(iter(ml.boards)))["cards"] if c["type"] == "note"]
     assert len(notes) == len(set(notes))
+
+
+def test_columns_land_on_the_canvas_in_order(tmp_path, monkeypatch, capsys):
+    ml = FakeMilanote()
+    ml.close = lambda: None
+    monkeypatch.setattr(B, "connect", lambda: ml)
+    monkeypatch.setattr(sys, "argv", ["milanote_build.py", str(REPO / "tests/fixtures/story_map_al_mirsah.json"), "--job", str(tmp_path), "--room", "90", "--yes"])
+    B.main()
+    out = capsys.readouterr().out
+    b = next(iter(ml.boards.values()))
+    cols = sorted((c for c in b["cards"].values() if c["type"] == "column"), key=lambda c: c["x"])
+    plan = json.loads((tmp_path / "milanote-plan.json").read_text(encoding="utf-8"))
+    assert all(c["section"] == "canvas" for c in cols)
+    assert [c["title"] for c in cols] == [c["title"] for c in plan["columns"]]
+    assert "laid out on the canvas" in out
+    rep = json.loads((tmp_path / "milanote-report.json").read_text(encoding="utf-8"))
+    assert rep["columns_on_canvas"] == rep["columns"]
+
+
+def test_natural_board_order():
+    assert sorted(["10 · x", "2 · y", "1 · z"], key=M.natural) == ["1 · z", "2 · y", "10 · x"]
+
+
+def test_rerun_refreshes_only_the_legend(tmp_path, monkeypatch):
+    ml = FakeMilanote()
+    ml.close = lambda: None
+    monkeypatch.setattr(B, "connect", lambda: ml)
+    monkeypatch.setattr(sys, "argv", ["milanote_build.py", str(REPO / "tests/fixtures/story_map_al_mirsah.json"), "--job", str(tmp_path), "--room", "90", "--yes"])
+    B.main()
+    sent = json.loads((tmp_path / "milanote-sent.json").read_text(encoding="utf-8"))
+    board = ml.boards[sent["board_id"]]["cards"]
+    board[sent["cards"]["legend"]]["text"] = "old legend"
+    story = sent["cards"]["story"]
+    board[story]["text"] = "the writer edited this in Milanote"
+    B.main()
+    assert board[sent["cards"]["legend"]]["text"] != "old legend"
+    assert board[story]["text"] == "the writer edited this in Milanote", "never overwrite other cards"

@@ -46,7 +46,7 @@ gives the same plan; build it with the tools as in step 5.)
 | script desk: script.json | breakdown: scenes coloured by time of day (day yellow, night deep blue, dawn/dusk orange) with who is in them → locations (scene numbers, day/night) → cast (scene count) |
 | documentary plan.json | shoot list as to-dos: waiting on access first, then refused, then confirmed; a date in `when` becomes the task's due date (Milanote reminds the team) |
 
-Every board opens with a grey **legend** card in the job's language: the colour key and the column order.
+Every board opens with a grey **legend** card in the job's language: the colour key and the columns, left to right.
 **Pictures:** a link to a picture's own address (`.jpg`, a still, a thumbnail) becomes a real image card: Milanote
 copies it, the same as pasting an image link (checked live). Pictures saved only on this computer can't go on with
 the free server; those are listed "by hand".
@@ -72,8 +72,12 @@ built with (so card ids, and the board, stay the same).
 minutes and a 44-card board with pictures took an hour. **Run it in the background** and tell the user; if it stops
 after five timeouts, run the same command again later: it carries on where it stopped.
 
-Everything lands in the board's **Unsorted panel**: the server can't place columns on the canvas. Tell the user to drag
-the columns onto the canvas; the legend lists the order. (With `--template` the matched columns are already there.)
+**Sorted on the canvas.** New cards arrive in the board's Unsorted panel; when the cards are in, the builder lays the
+columns left to right on the canvas in the plan's order (the move Milanote's own drag and drop sends; the server has
+no tool for it, so this uses its move helper), and with `--parent` it lays the boards in the parent out by title
+(1 · …, 2 · …). Rerunning a finished board adds nothing, re-sorts it and refreshes its legend card (the only card the
+builder ever rewrites). `--no-arrange` leaves everything in Unsorted. With the canvas filled, `export_board` (png/pdf)
+gives a picture of the board to check.
 
 ## 5. Building with the tools instead (hosted connector, or no local server)
 Follow the plan file in this order, writing `milanote-sent.json` after every step:

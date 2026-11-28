@@ -33,6 +33,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import milanote_plan as M  # noqa: E402
 
+# Canvas layout, in Milanote grid units (read from a board laid out by hand, 2026-11-29: columns sit ~37 apart)
+CANVAS_X, CANVAS_Y, COLUMN_STEP, BOARD_STEP = 4, 6, 38, 14
 RETRY = (3, 8, 20, 45, 90)  # seconds between tries when Milanote doesn't answer (it can be slow for minutes)
 TRANSIENT = ("target_error", "timeout", "rate_limited", "internal_error")
 SETUP = ("The Milanote server isn't installed here. On the computer whose Chrome is signed in to Milanote:\n"
@@ -53,6 +55,31 @@ class Milanote:
 
     def __call__(self, tool, **args):
         return self._loop.run_until_complete(self._runner.run(tool, {k: v for k, v in args.items() if v is not None}))
+
+    def place(self, board_id, ids, step=COLUMN_STEP, y=CANVAS_Y):
+        """Lay cards (columns, or sub-boards) left to right on the board's canvas, in the order given: the same move
+        Milanote's drag and drop sends (the server has no tool for it, so this uses its own move helper)."""
+        return self._loop.run_until_complete(self._place(board_id, ids, step, y))
+
+    async def _place(self, bid, ids, step, y):
+        from milanote_api_mcp.milanote.client import board, move, sync
+        ctx = self._runner._context()
+        elements = (await board(ctx, bid)).get("elements") or {}
+        mine = set(ids)
+        right = [float(((e.get("location") or {}).get("position") or {}).get("x") or 0) for k, e in elements.items()
+                 if k not in mine and (e.get("location") or {}).get("parentId") == bid
+                 and (e.get("location") or {}).get("section") == "CANVAS"]
+        x0 = (max(right) + step) if right else CANVAS_X
+        moves = [{"id": cid, "from": (elements.get(cid) or {}).get("location") or {},
+                  "location": {"parentId": bid, "section": "CANVAS",
+                               "position": {"x": int(x0 + i * step), "y": y, "score": (i + 1) * 65536}}}
+                 for i, cid in enumerate(ids) if cid in elements]
+        _, link = await sync(ctx)
+        try:
+            await move(link, moves)
+        finally:
+            await link.close()
+        return len(moves)
 
     def close(self):
         self._loop.run_until_complete(self._runner.close())
@@ -100,6 +127,19 @@ class Builder:
 
     def save(self):
         self.sent_path.write_text(json.dumps(self.sent, ensure_ascii=False, indent=1), encoding="utf-8")
+
+    def arrange(self):
+        """Columns onto the canvas, left to right in the plan's order (they arrive in the Unsorted panel)."""
+        ids = [self.sent["columns"][c["id"]] for c in self.plan["columns"] if c["id"] in self.sent["columns"]]
+        for i, wait in enumerate((0, *RETRY)):
+            if wait:
+                self.sleep(wait)
+            try:
+                return self.ml.place(self.sent["board_id"], ids)
+            except Exception as err:  # noqa: BLE001
+                if i == len(RETRY):
+                    raise
+                self.log(f"  … Milanote didn't answer ({err}); trying again in {RETRY[i]}s")
 
     def call(self, tool, adopt=None, **args):
         """One tool call with retries. `adopt(board)` finds the card on the board if an add arrived despite an error."""
@@ -243,6 +283,7 @@ def main():
     ap.add_argument("--template", help="the user's own template board to duplicate (ID or link)")
     ap.add_argument("--room", type=int, help="cards left to plan for (default: read from the account)")
     ap.add_argument("--yes", action="store_true", help="build it (the user said yes)")
+    ap.add_argument("--no-arrange", action="store_true", help="leave the columns in the Unsorted panel")
     a = ap.parse_args()
     job = Path(a.job)
     job.mkdir(parents=True, exist_ok=True)
@@ -286,11 +327,32 @@ def main():
             done = sum(1 for v in b.sent["cards"].values() if v)
             sys.exit(f"STOPPED: Milanote stopped answering ({err}). {done} of {len(plan['cards'])} cards are on the board "
                      f"and saved in {b.sent_path}. Run the same command again later: it carries on, nothing doubles.")
+        legend = next((c for c in plan["cards"] if c.get("legend")), None)
+        lid = legend and b.sent["cards"].get(legend["id"])
+        if lid:  # the legend is ours to keep current (colour key, column order); no other card is ever rewritten
+            live = next((c for c in ml("get_board", board_id=b.sent["board_id"]).get("cards", []) if c["id"] == lid), {})
+            if live and live.get("text") != legend["text"]:
+                b.call("edit_note", board_id=b.sent["board_id"], card_id=lid, text=legend["text"])
+        if rep["columns_on_canvas"] < rep["columns"] and not a.no_arrange:
+            try:
+                b.arrange()
+                rep = b.verify()
+            except Exception as err:  # noqa: BLE001 - the board is fine; only the layout is left to do by hand
+                print(f"  Couldn't lay the columns on the canvas ({err}).")
+        if a.parent and not a.no_arrange:  # the boards in the parent, sorted by title (1 · …, 2 · …) on its canvas
+            try:
+                subs = sorted(ml("list_boards", parent_board_id=a.parent, limit=200).get("boards", []),
+                              key=lambda x: M.natural(x.get("title", "")))
+                ml.place(a.parent, [x["id"] for x in subs], step=BOARD_STEP)
+            except Exception as err:  # noqa: BLE001
+                print(f"  Couldn't lay out the boards in the parent ({err}).")
         (job / "milanote-report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
         ok = not rep["missing"] and not rep["in_wrong_column"]
         print(f"{'OK' if ok else 'CHECK'}: {rep['board_url']} · {rep['cards_on_board']} cards · "
               f"{len(rep['missing'])} missing · {len(rep['in_wrong_column'])} in the wrong column")
-        if rep["columns_on_canvas"] < rep["columns"]:
+        if rep["columns_on_canvas"] >= rep["columns"]:
+            print(f"  Columns laid out on the canvas, left to right: " + " → ".join(c["title"] for c in plan["columns"]))
+        else:
             order = "the first card lists the order" if any(c.get("legend") for c in plan["cards"]) else \
                 "order: " + " → ".join(c["title"] for c in plan["columns"])
             print(f"  The columns are in the board's Unsorted panel: drag them onto the canvas ({order}).")

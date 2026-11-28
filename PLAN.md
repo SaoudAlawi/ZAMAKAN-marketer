@@ -387,6 +387,11 @@ Found: Milanote timed out often (the 44-card board took an hour; the references 
 timeouts and resumed cleanly). Fixed: longer retry waits (up to 90 s), a resumed board keeps its first layout (else ids
 change and cards double), a clean STOPPED message instead of a traceback, and the guide says to run builds in the
 background. Trashed cards keep counting against the free plan until the trash is emptied in Milanote.
+**Sorted on the canvas (2026-11-29):** columns no longer stay in the Unsorted panel: after the cards are in, the builder
+lays them left to right on the canvas in plan order (the server's own move helper, the drag-and-drop move; canvas
+format read from a hand-laid board: section CANVAS, x/y in grid units, columns ~37 apart), and lays the boards of a
+`--parent` out by title. Reruns re-sort and refresh only the legend. Checked live on all four boards (8/8, 8/8, 8/8,
+1/1 columns on the canvas) and by eye from Milanote's PNG export.
 
 ## 4. Build steps & test gates (Feature 1)
 
@@ -436,6 +441,7 @@ The no-skill baseline did several generic things worth building into the skill:
 
 - 2026-11-28: Milanote (§3f): every skill can build a pre-production board through the self-hosted Milanote MCP server; plan builder + protocol + tests; live test pending on the user's computer.
 - 2026-11-28: Milanote live test passed (story map board, 17 cards); columns now added in reverse, Unsorted-panel note, free-plan card warning.
+- 2026-11-29: Milanote boards sorted on the canvas (columns left to right, boards by title); legend refresh on rerun.
 - 2026-11-28: full live run (deaf jobseeker documentary): 3 skills → 4 Milanote boards, 80 cards; builder hardened (retries, layout kept on resume, clean stop).
 - 2026-11-28: Milanote boards upgraded: one-command builder (`milanote_build.py`), real picture cards, legend, fit-to-room layouts, template reuse, due dates; plugin 1.10.0.
 

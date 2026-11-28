@@ -40,7 +40,7 @@ L = {"en": {"brief": "Brief & recommendation", "patterns": "Patterns & white spa
             "budget": "Budget", "local": "Local", "ai": "AI", "how": "How", "yours": "Your words", "ours": "To decide",
             "pending": "waiting on access", "refused": "refused", "confirmed": "confirmed", "upload": "Drag in by hand",
             "gap": "Your story doesn't say this yet.", "legend": "How to read this board", "from": "Made from",
-            "drag": "Drag the columns from the Unsorted panel onto the canvas, in this order.",
+            "drag": "The columns, left to right:",
             "key": {"scout": ["green: brief and recommendation", "purple: one territory per column, best first",
                               "deep blue: sparks from other categories", "yellow: white space", "orange: before kickoff"],
                     "shots": ["brown: the look", "cyan: one technique per column", "pink: people to brief",
@@ -57,7 +57,7 @@ L = {"en": {"brief": "Brief & recommendation", "patterns": "Patterns & white spa
             "pages": "صفحات", "gear": "المعدات", "budget": "الميزانية", "local": "محلياً", "ai": "ذكاء اصطناعي",
             "how": "كيف", "yours": "كلماتك", "ours": "للقرار", "pending": "بانتظار الموافقة", "refused": "مرفوض",
             "confirmed": "مؤكد", "upload": "اسحبها يدوياً", "gap": "قصتك لا تقول هذا بعد.", "legend": "كيف تقرأ هذه اللوحة",
-            "from": "صُنعت من", "drag": "اسحب الأعمدة من لوحة «غير مرتّب» إلى مساحة العمل بهذا الترتيب.",
+            "from": "صُنعت من", "drag": "الأعمدة من اليسار إلى اليمين:",
             "key": {"scout": ["أخضر: الموجز والتوصية", "بنفسجي: منطقة لكل عمود، الأفضل أولاً", "أزرق داكن: شرارات من فئات أخرى",
                               "أصفر: فراغات", "برتقالي: قبل الانطلاق"],
                     "shots": ["بني: المظهر", "سماوي: أسلوب لكل عمود", "وردي: من نكلّف", "برتقالي: التحضير"],
@@ -451,6 +451,11 @@ def fit(plan, room):
         p = [None, grouped, no_pictures, key_links, text_only][level](p)
     p["density"] = DENSITY[level]
     return p, level
+
+
+def natural(title):
+    """Sort key that puts «2 · …» before «10 · …»."""
+    return [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", str(title))]
 
 
 def at_density(plan, density):
