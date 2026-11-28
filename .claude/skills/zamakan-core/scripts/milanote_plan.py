@@ -356,12 +356,20 @@ def check(plan):
     return errs
 
 
+FREE_PLAN_CARDS = 100   # Milanote free plan: 100 cards in the whole account (notes, links, to-dos; columns may count)
+FREE_PLAN_WARN = 80
+
+
 def summary(plan):
     n = Counter(c["type"] for c in plan["cards"])
     s = (f"Board «{plan['board']['title']}» · {len(plan['columns'])} columns · {len(plan['cards'])} cards "
          f"({n['link']} links, {n['note']} notes, {n['todo']} to-do lists)")
     if plan["manual"]:
         s += f" · {len(plan['manual'])} to drag in by hand"
+    total = len(plan["cards"]) + len(plan["columns"])
+    if total > FREE_PLAN_WARN:
+        s += (f" · WARNING: {total} cards and columns; Milanote's free plan stops at {FREE_PLAN_CARDS} cards per account, "
+              "so check the user's plan (or split the board) before building")
     return s
 
 

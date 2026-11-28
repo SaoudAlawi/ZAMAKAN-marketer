@@ -43,10 +43,19 @@ cards show their own preview picture).
 ## 4. Build it
 In this order, writing `$JOB/milanote-sent.json` after **every** step (so a dropped connection resumes, never duplicates):
 1. `create_board(title, parent_board_id?)` → `board_id`, `board_url`.
-2. For each plan column: `add_column(board_id, title)` → `column_id`; if it has a colour, `set_card_color(board_id, column_id, color)`.
+2. For each plan column, in **reverse** plan order (new columns stack on top of the Unsorted panel, so the last one added
+   ends up first): `add_column(board_id, title)` → `column_id`; if it has a colour, `set_card_color(board_id, column_id, color)`.
 3. For each plan card, by type: `add_link(board_id, url)`, `add_note(board_id, text)`, `add_todo_list(board_id, title, tasks)`
    → `card_id`; then `move_card(board_id, card_id, to_column_id)`; if it has a colour, `set_card_color`.
    Cards land at the top of a column, so add each column's cards in **reverse** plan order to keep the plan's order.
+   Calls to different columns can run in parallel; moves into the same column must go one after another.
+
+Everything lands in the board's **Unsorted panel**: the server can't place columns on the canvas. Tell the user to drag
+the columns out onto the canvas (it keeps their order and cards).
+
+**Size:** each card is 2 to 3 calls (add, move, colour), so a 17-card board took about 50 calls in the live test. Milanote's
+free plan allows 100 cards in the whole account; if step 2's summary shows a WARNING, say so before building and offer
+to split the board or leave some columns out.
 
 `milanote-sent.json`: `{"board_id": "...", "board_url": "...", "columns": {"<plan column id>": "<column_id>"}, "cards": {"<plan card id>": "<card_id>"}}`
 

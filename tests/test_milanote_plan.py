@@ -110,3 +110,12 @@ def test_cli_writes_plan(tmp_path):
                        capture_output=True, text=True)
     assert r.returncode == 0 and "Board «" in r.stdout
     assert load(out)["schema"] == "zamakan-milanote-plan/1"
+
+
+def test_summary_warns_near_free_plan_limit():
+    p = M.Plan("x", "Big", "f")
+    p.column("a", "A")
+    assert "WARNING" not in M.summary(p.d)
+    for i in range(M.FREE_PLAN_WARN):
+        p.note(f"n{i}", "a", f"note {i}")
+    assert "WARNING" in M.summary(p.d) and "100" in M.summary(p.d)

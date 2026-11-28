@@ -365,7 +365,10 @@ reruns); `zamakan-core/references/milanote.md` (setup on the user's computer, as
 (brief → territories → patterns → sparks → before kickoff), shots (look → techniques → people → production → prep),
 story map (story → characters → beats: writer's words blue, questions yellow → places → open questions), script
 breakdown (scenes → locations → cast), documentary shoot list (to-dos, pending first).
-**Not yet tested live** (needs the user's computer with Chrome signed in to Milanote).
+**Tested live (2026-11-28)** on the user's computer: story map «المرساة» → 8 columns, 17 cards, colours, Arabic and
+card order all right (user checked); `--pending` then reported 0 left. Fixes from the test: columns are added in reverse
+(they stack on top of Unsorted), the user drags them from Unsorted to the canvas, and the summary warns near the free
+plan's 100-card limit (about 3 calls per card).
 
 ## 4. Build steps & test gates (Feature 1)
 
@@ -414,6 +417,7 @@ The no-skill baseline did several generic things worth building into the skill:
 ## 6. Progress log
 
 - 2026-11-28: Milanote (§3f): every skill can build a pre-production board through the self-hosted Milanote MCP server; plan builder + protocol + tests; live test pending on the user's computer.
+- 2026-11-28: Milanote live test passed (story map board, 17 cards); columns now added in reverse, Unsorted-panel note, free-plan card warning.
 
 - 2026-11-17: Scout: `social.py` for TikTok, Instagram, Vimeo and YouTube posts, after studying Agent Reach (MIT): public routes first, the user's own login only on their computer, honest wall codes; verify keeps walled posts unverified (not rejected); shot scout lists Vimeo accounts with it; yt-dlp added (optional). 298 tests pass.
 - 2026-11-11: Script desk: English lines in an Arabic template now read left to right.
