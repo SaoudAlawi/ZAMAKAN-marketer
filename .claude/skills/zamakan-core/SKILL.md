@@ -70,6 +70,12 @@ python3 $CORE/scripts/client.py job <slug> <job-name>       # create jobs/<date>
 - **Traceable:** say what came from the client and what you proposed.
 - **Saved:** deliverables go in `clients/<slug>/jobs/…`. Summarise in chat; don't paste whole files.
 
+## Milanote (pre-production boards)
+Any skill's result can go onto a Milanote board when the Milanote MCP server is connected (Milanote tools such as
+`create_board`, under any prefix). After delivering, offer it in one line. Follow `references/milanote.md`: build the plan
+with `scripts/milanote_build.py` (one command: reads the room left, fits the board, shows; `--yes` builds and checks),
+ask which board, show the summary, build only after a yes, keep `milanote-sent.json`.
+
 ## ZAMAKAN skills
 
 | Skill | Does |

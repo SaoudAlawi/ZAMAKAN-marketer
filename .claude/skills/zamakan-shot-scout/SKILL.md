@@ -60,6 +60,10 @@ python3 $SHOT/scripts/discover_shots.py vimeo <vimeo URLs> --out ... ; ... page 
 `references/sources.md` says what each source is good at and its quirks (read it the first time). Spend web searches
 (about 5–10) on what the scripts can't reach: Vimeo links, commercials with credits (shots.net, LBB, Campaign ME),
 Gulf/Arab work. Then pass the URLs to `vimeo`/`page`.
+For a director's, DOP's or production house's **Vimeo account** (who mode), list their latest videos without a search:
+`python3 <repo>/.claude/skills/zamakan-reference-scout/scripts/social.py posts <vimeo-user> --platform vimeo --limit 12`
+then pass the ones you want to `vimeo`. TikTok and Instagram references go through the same `social.py` (public
+first, the user's own login only on their computer: see the reference scout's `sources.md` §10).
 
 ## 3. Choose by eye
 ```bash
@@ -111,6 +115,8 @@ content and rebuild rather than editing HTML. `shots.md` is written for other ag
 Reply briefly: counts (shots, techniques, sources, verified with evidence levels), the look in one line, the 3–4
 technique groups with one standout shot each, the production headline (budget, the expensive part), where the files
 are, what to watch before the meeting.
+
+**Milanote:** if the Milanote MCP server is connected (Milanote tools such as `create_board`, under any prefix), offer in one line to put this on a pre-production board, and follow `zamakan-core/references/milanote.md` (one command: `zamakan-core/scripts/milanote_build.py shots.json --job $JOB`, then `--yes`).
 
 ## Inspire mode (a viewing programme)
 

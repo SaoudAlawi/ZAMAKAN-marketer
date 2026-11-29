@@ -133,6 +133,7 @@ settings (title-bar environment menu → Edit → Network access). Either pick a
 | Meta's official Ads MCP (mcp.facebook.com/ads) | Managing *your own* ad accounts | Not for research; ignore |
 | Foreplay API, AdForum Creative Library, Cannes Lions "The Work" | Commercial ad/award archives | Optional paid connectors later |
 | Award/showcase research (Ads of the World, Vimeo, Love the Work, Dubai Lynx…) + Arabic/GCC lens + territories + shared library | **Nothing found** | **Build: this is ZAMAKAN's core** |
+| [Panniantong/agent-reach](https://github.com/Panniantong/agent-reach) (MIT, studied 2026-11-17) | Agents reaching walled platforms: public-first ladder, yt-dlp, honest error codes, a dedicated logged-in browser (OpenCLI + copied Chrome cookies) for Instagram/X/Reddit; no TikTok or Vimeo channel | **Adopted the design** in `social.py`: oEmbed → yt-dlp → the user's own login (`--browser`/`--cookies`), codes NEED_LOGIN/PLATFORM_BLOCKED/RATE_LIMITED, yt-dlp TLS fix; walled ≠ rejected in verify. Not adopted (yet): its browser-automation login and in-platform search |
 
 ### Source notes (tested live 2026-10-13)
 - **Ads of the World**: works with browser headers. Each campaign page has a standard sentence (country, month/year, brand,
@@ -141,6 +142,9 @@ settings (title-bar environment menu → Edit → Network access). Either pick a
 - **YouTube**: search page and oEmbed work; watch pages are bot-blocked from cloud IPs, so date/views come from search.
 - **Vimeo**: oEmbed works; vimeo.com search is bot-blocked, so find Vimeo links via web search.
 - **Campaign ME, LBB, Arabad, AdForum…**: read via Open Graph; discovered via web search.
+- **TikTok / Instagram (tested 2026-11-17 from the cloud):** TikTok accounts via oEmbed; TikTok posts IP-blocked;
+  Instagram login wall / rate limit. Vimeo account lists work through yt-dlp. On the user's computer with their
+  (secondary) browser login, yt-dlp reads TikTok and Instagram posts: `social.py ... --browser chrome`.
 
 ### Testing
 There is no fixed answer key (the web changes), so the grader checks **properties**:
@@ -348,6 +352,47 @@ how to use every file (styles, margin replies, cards, paper edit, A/V, archive),
 structures.json gained `when`/`tradeoff` (ar/en), also shown in both templates. Each Word file opens with a short
 "how to use this file". Story map: line breaks kept, always one printed page.
 
+## 3f. Milanote (pre-production boards), ✅ BUILT (2026-11-28)
+**Decisions with the user (2026-11-28):** route B, the self-hosted Milanote MCP server by Cotlet (`milanote-api-mcp`;
+Milanote has no public API). All skills feed it; one direction only (skills → Milanote); designed for **pre-production**;
+the skills are public, so **no agency board structure**: Claude asks which board, every time.
+**Reviewed** (v1.0.5): Elastic 2.0 (own use incl. own business OK; no reselling as a service); network only to
+app/media.milanote.com; reads only Milanote cookies from Chrome via remote debugging, saved 0600; 30 tools; **no image
+upload** in the free version (link cards show previews; our own images are listed to drag in by hand).
+**Built:** `zamakan-core/scripts/milanote_plan.py` (offline: output → board plan with stable card ids; `--pending` for
+reruns); `zamakan-core/references/milanote.md` (setup on the user's computer, ask-show-yes, build order, resume file
+`milanote-sent.json`, never publish/share/trash unasked); one line in each skill's deliver step. Boards: scout
+(brief → territories → patterns → sparks → before kickoff), shots (look → techniques → people → production → prep),
+story map (story → characters → beats: writer's words blue, questions yellow → places → open questions), script
+breakdown (scenes → locations → cast), documentary shoot list (to-dos, pending first).
+**Tested live (2026-11-28)** on the user's computer: story map «المرساة» → 8 columns, 17 cards, colours, Arabic and
+card order all right (user checked); `--pending` then reported 0 left. Fixes from the test: columns are added in reverse
+(they stack on top of Unsorted), the user drags them from Unsorted to the canvas, and the summary warns near the free
+plan's 100-card limit (about 3 calls per card).
+**Upgrade (2026-11-28, "state of the art" boards):** `milanote_build.py` builds a whole board in one command through
+the server's own Python API (`milanote_api_mcp.call`, its documented scripting route): dry run reads the room left
+(`get_usage`), `--yes` builds with retries, never doubles a card after a dropped answer, resumes, checks the live board
+and writes `milanote-report.json`; `--template` reuses the user's own template's columns (already on the canvas).
+Found live: Milanote counts only notes, links, images, files and to-do lists (columns, boards, tasks are free), and a
+link to a picture's own address becomes a **real image card** (Milanote copies it). Plans (schema /2) now carry a legend
+card, stills and thumbnail fallbacks as pictures, scene cards coloured by time of day, shoot-list due dates, and
+`fit()` steps the layout down (full → grouped → no pictures → key links → text only) to the room left without losing
+any words. Live test: shoot list with due dates, 9 calls in 34 s, rerun added 0. Not yet live: the picture fallback and
+`--template` (the account had 4 cards left; offline tests cover both).
+**Full live run (2026-11-28):** a documentary brief ("a deaf person trying to find a job") through all three skills:
+reference scout (17 refs verified, 3 territories), shot scout (16 shots, 5 groups), script desk documentary (story map
+doc-character 52 min, shoot list), then four Milanote boards nested in one pre-production board: look 44 cards with 4 real
+pictures, references 19 (key links), story map 15, shoot list 2; all checked live, 0 missing, nothing doubled.
+Found: Milanote timed out often (the 44-card board took an hour; the references board stopped twice after five
+timeouts and resumed cleanly). Fixed: longer retry waits (up to 90 s), a resumed board keeps its first layout (else ids
+change and cards double), a clean STOPPED message instead of a traceback, and the guide says to run builds in the
+background. Trashed cards keep counting against the free plan until the trash is emptied in Milanote.
+**Sorted on the canvas (2026-11-29):** columns no longer stay in the Unsorted panel: after the cards are in, the builder
+lays them left to right on the canvas in plan order (the server's own move helper, the drag-and-drop move; canvas
+format read from a hand-laid board: section CANVAS, x/y in grid units, columns ~37 apart), and lays the boards of a
+`--parent` out by title. Reruns re-sort and refresh only the legend. Checked live on all four boards (8/8, 8/8, 8/8,
+1/1 columns on the canvas) and by eye from Milanote's PNG export.
+
 ## 4. Build steps & test gates (Feature 1)
 
 | # | Step | Test gate | Status |
@@ -393,6 +438,16 @@ The no-skill baseline did several generic things worth building into the skill:
 5. Sample on-brand renders → belongs to a future *social post designer* sub-skill.
 
 ## 6. Progress log
+
+- 2026-11-28: Milanote (§3f): every skill can build a pre-production board through the self-hosted Milanote MCP server; plan builder + protocol + tests; live test pending on the user's computer.
+- 2026-11-28: Milanote live test passed (story map board, 17 cards); columns now added in reverse, Unsorted-panel note, free-plan card warning.
+- 2026-11-29: Milanote boards sorted on the canvas (columns left to right, boards by title); legend refresh on rerun.
+- 2026-11-28: full live run (deaf jobseeker documentary): 3 skills → 4 Milanote boards, 80 cards; builder hardened (retries, layout kept on resume, clean stop).
+- 2026-11-28: Milanote boards upgraded: one-command builder (`milanote_build.py`), real picture cards, legend, fit-to-room layouts, template reuse, due dates; plugin 1.10.0.
+
+- 2026-11-17: Scout: `social.py` for TikTok, Instagram, Vimeo and YouTube posts, after studying Agent Reach (MIT): public routes first, the user's own login only on their computer, honest wall codes; verify keeps walled posts unverified (not rejected); shot scout lists Vimeo accounts with it; yt-dlp added (optional). 298 tests pass.
+- 2026-11-11: Script desk: English lines in an Arabic template now read left to right.
+- 2026-10-27: Design system run on Waqteeh (user's own brand, local only); positioning scout run for it (21 verified references added to the shared library).
 
 - 2026-10-26: Script desk v0.7 (§3e): Word by default, asks the writer questions (structure choice first), writer's guide with every file and structure explained; plugin 1.7.0.
 - 2026-10-26: Script desk v0.6 (§3e): documentaries (doc structures + proposal, transcripts → bites → paper edit, A/V script, documentary reader, archive log, shoot list); 3 blind runs passed; plugin 1.6.0.

@@ -16,6 +16,12 @@ the skill, using small scripts for the mechanical work so its effort goes into j
 The scouts work together with the design system: when a client has a design system, the scout's boards and decks wear that client's logo, fonts,
 colours and shapes. Without one they use the ZAMAKAN house style.
 
+**Milanote for pre-production.** If you use Milanote, any skill can put its result on a board for you: references by
+territory, shots by technique, your story beat by beat, a scene breakdown (scenes, locations, cast) or a shoot list
+as to-dos. It needs the free, self-hosted Milanote connector on your own computer (one-time setup, about five minutes:
+see `zamakan-core/references/milanote.md`). Claude asks which board to use and shows you what it will add before it
+adds anything. Images still need dragging in by hand.
+
 ## How to use it
 
 Open this folder in Claude Code and ask, for example:
