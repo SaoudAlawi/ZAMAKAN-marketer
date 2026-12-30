@@ -1,0 +1,76 @@
+{
+ "schema": "zamakan-treatment/1",
+ "kind": "commercial",
+ "lang": "en",
+ "title": "The heat breaks",
+ "brand": "Rawaq Cold Brew",
+ "client": "Rawaq Coffee Roasters",
+ "agency": "Daar Creative",
+ "director": "Sara Al-Hinai (fictional)",
+ "production_company": "Falaj Films (fictional)",
+ "contact": "sara@falaj.example · +968 0000 0000",
+ "market": "OM",
+ "duration_s": 30,
+ "deadline": "2027-03-10",
+ "version": 2,
+ "changelog": [{"version": 1, "date": "2027-03-03", "note": "first draft from round 1"},
+               {"version": 2, "date": "2027-03-04", "note": "casting, location and music from round 2"}],
+ "cover": "r1",
+ "deliverables": [
+  {"label": "Hero", "length_s": 30, "format": "16:9", "note": "The full walk from first light to the shared table."},
+  {"label": "Hero vertical", "length_s": 30, "format": "9:16", "note": "Framed for 9:16 on set: faces and the bottle stay centre."},
+  {"label": "Cutdown", "length_s": 15, "format": "16:9", "note": "Starts at the door opening; keeps the first sip and the table."},
+  {"label": "Cutdown vertical", "length_s": 15, "format": "9:16", "note": "Same cut, vertical frames."},
+  {"label": "Bumper", "length_s": 6, "format": "9:16", "note": "One gesture: the bottle passed hand to hand, end frame."}
+ ],
+ "must_haves": [
+  {"id": "mh01", "text": "The bottle must be shown clearly, label facing camera, for at least 2 seconds.", "source": "brief", "status": "addressed", "addressed_in": ["film", "brand_moments"]},
+  {"id": "mh02", "text": "End frame: Rawaq logo, the line and the bottle.", "source": "brief", "status": "addressed", "addressed_in": ["brand_moments"]},
+  {"id": "mh03", "text": "Legal line as a super in the end frame.", "source": "brief", "status": "addressed", "addressed_in": ["brand_moments"]},
+  {"id": "mh04", "text": "Families and friends; nobody drinking while driving.", "source": "brief", "status": "addressed", "addressed_in": ["casting", "film"]},
+  {"id": "mh05", "text": "No alcohol cues.", "source": "brief", "status": "addressed", "addressed_in": ["wardrobe_art", "music_sound"]},
+  {"id": "mh06", "text": "Arabic first; Saudi dialect VO; supers in Arabic and English.", "source": "brief", "status": "addressed", "addressed_in": ["music_sound"]}
+ ],
+ "sections": [
+  {"id": "idea", "status": "from_director", "text": "When the heat breaks after maghrib, a Rawaq café opens wherever friends sit down.", "answer_ids": ["a01"], "references": ["r1"]},
+  {"id": "note", "status": "drafted", "answer_ids": ["a01", "a02", "a05"],
+   "text": "I grew up waiting for that hour. The whole street changes when the sun drops: doors open, chairs come out, someone always brings coffee.\nI want this film to feel like that hour, warm, unhurried and golden, and to show that Rawaq's hospitality doesn't stay inside the café. The bottle is cold, but what it starts is warm.\nI'll shoot it like a documentary that happens to be beautiful: real friends, real places, the light doing most of the work."},
+  {"id": "film", "status": "drafted", "text": "One walk through one neighbourhood, from the last of the heat to a shared table.", "answer_ids": ["a06", "a07"]},
+  {"id": "look", "status": "drafted", "text": "Low gold sun, warm skin, deep blue shadows.\nThe heat at the start is bleached and still; as the sun drops the colour comes back. Textures we can feel: plaster walls, condensation on glass, cotton in the wind.", "answer_ids": ["a02", "a08"], "references": ["r1", "r2", "r3"]},
+  {"id": "camera", "status": "drafted", "text": "Handheld and close, at eye level, as if the camera is one of the friends. Long lenses for the street, wide and close for the table. Available light, bounced; one practical lamp at the end.", "answer_ids": ["a09"], "references": ["r2"]},
+  {"id": "casting", "status": "drafted", "text": "Real friends, street-cast in Muscat and Riyadh, not models.", "answer_ids": ["a10", "a11"]},
+  {"id": "locations", "status": "drafted", "answer_ids": ["a12"]},
+  {"id": "wardrobe_art", "status": "suggested", "bullets": ["Everyday clothes in sand, white and indigo; no logos", "Rawaq's terracotta only on the bottle and one café chair", "Glassware: coffee cups and bottles only, never stemmed glasses"]},
+  {"id": "music_sound", "status": "drafted", "text": "Sound design leads: the street waking up, a door, a laugh, the bottle cap. A single oud phrase enters with the first sip. Saudi dialect voice-over for the last line only; supers in Arabic and English.", "answer_ids": ["a13", "a14"]},
+  {"id": "edit", "status": "drafted", "text": "A slow build that speeds up as the street fills, then lands on one held moment at the table.", "answer_ids": ["a15"]},
+  {"id": "versions", "status": "drafted", "text": "We frame for 9:16 on set, so the vertical versions are composed, not cropped.", "answer_ids": ["a16"]},
+  {"id": "brand_moments", "status": "drafted", "bullets": ["00:08 the bottle comes out of a cool bag, label to camera (2s)", "00:18 the bottle passes hand to hand at the table", "00:26 end frame: logo, «برودة، بنفس الدفء» / \"Cold, with the same warmth\", the bottle", "Legal super in the end frame"], "answer_ids": ["a17"]},
+  {"id": "production", "status": "drafted", "answer_ids": ["a18"]},
+  {"id": "references", "status": "drafted", "answer_ids": ["a08"]}
+ ],
+ "beats": [
+  {"id": "b1", "t_in": 0, "t_out": 5, "picture": "Bleached afternoon. A street holds its breath; a cat in the only shade.", "sound": "Heat hum, a distant AC unit.", "image": "r3", "status": "drafted"},
+  {"id": "b2", "t_in": 5, "t_out": 12, "picture": "The sun touches the rooftops. A door opens; Huda carries a cool bag out. The bottle, label to camera.", "sound": "Door latch, the street wakes.", "image": "r2", "status": "drafted"},
+  {"id": "b3", "t_in": 12, "t_out": 20, "picture": "Friends drift in: chairs, a rug on the pavement, kids on bikes in the last light. First sip.", "sound": "Oud phrase enters with the sip.", "image": "r1", "status": "drafted"},
+  {"id": "b4", "t_in": 20, "t_out": 26, "picture": "The bottle passes hand to hand. Laughter, a held look. The street is full.", "sound": "VO (Saudi dialect): the closing line.", "status": "drafted"},
+  {"id": "b5", "t_in": 26, "t_out": 30, "picture": "End frame: logo, line, bottle on the rug.", "sound": "Oud resolves.", "status": "drafted"}
+ ],
+ "people": [
+  {"name": "Huda, 29", "role": "Lead", "description": "The one who brings everyone together; easy laugh, quick hands.", "casting": "Street casting in Muscat; non-actor.", "status": "drafted"},
+  {"name": "Her friends", "role": "Ensemble (6)", "description": "Mixed ages, two families with kids.", "casting": "Real friend groups, cast together so the ease is real.", "status": "drafted"},
+  {"name": "Grandfather", "role": "Cameo", "description": "Brings out the chairs; the street's memory.", "casting": "Real resident of the street.", "status": "suggested"}
+ ],
+ "places": [
+  {"name": "Old Matrah lanes", "where": "Muscat", "description": "Narrow lanes, plaster walls, doors on the street.", "permit": "Muscat Municipality filming permit; residents' consent.", "status": "drafted"},
+  {"name": "A pavement majlis", "where": "Al Khuwair, Muscat", "description": "A wide pavement where neighbours already sit at night.", "permit": "Municipality permit; no road closure needed.", "status": "drafted"}
+ ],
+ "palette": ["#E8B04B", "#C9692C", "#2E3A59", "#F2E6D0", "#7A4A2A"],
+ "references": [
+  {"id": "r1", "title": "Golden hour street", "maker": "placeholder frame", "year": 2026, "image": "frames/r1.jpg", "note": "the colour coming back", "for": ["look", "idea"], "source": "director"},
+  {"id": "r2", "title": "Doorway light", "maker": "placeholder frame", "year": 2026, "image": "frames/r2.jpg", "note": "handheld, eye level", "for": ["camera"], "source": "director"},
+  {"id": "r3", "title": "Bleached noon", "maker": "placeholder frame", "year": 2026, "image": "frames/r3.jpg", "note": "the stillness before", "for": ["look"], "source": "director"}
+ ],
+ "production": {"shoot_days": 2, "prep_days": 4, "budget_level": 2, "crew": "18", "kit": ["Alexa Mini LF", "Vintage primes", "Long lens for the street", "Small LED kit, bounce"],
+  "permits": ["Muscat Municipality filming permit", "Residents' consent forms"], "risks": ["Wind and dust at golden hour", "Only 40 minutes of the right light per day"],
+  "schedule": "Day 1 Matrah lanes, day 2 pavement majlis; both from 15:00 to last light.", "status": "drafted", "answer_ids": ["a18"]}
+}

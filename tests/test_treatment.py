@@ -118,3 +118,130 @@ def test_answers_are_numbered_and_traced(tmp_path):
     run(SCRIPTS / "treatment.py", "answer", tmp_path, "--q", "free", "--text", "ملاحظة")
     a = json.loads((tmp_path / "answers.json").read_text(encoding="utf-8"))["answers"]
     assert [x["id"] for x in a] == ["a01", "a02"] and a[0]["section"] == "synopsis" and a[0]["question"].startswith("ماذا")
+
+
+# ---------- T2: deck and checks
+import build_treatment as BT  # noqa: E402
+import check_treatment as CT  # noqa: E402
+
+
+def frames(job):
+    from PIL import Image
+    (job / "frames").mkdir(parents=True, exist_ok=True)
+    for n, c in (("r1", (232, 176, 75)), ("r2", (122, 74, 42)), ("r3", (201, 105, 44))):
+        Image.new("RGB", (640, 360), c).save(job / "frames" / f"{n}.jpg")
+
+
+@pytest.fixture
+def rawaq(tmp_path):
+    t = json.loads((SAMPLES / "rawaq-cold-brew-treatment.json").read_text(encoding="utf-8"))
+    frames(tmp_path)
+    (tmp_path / "treatment.json").write_text(json.dumps(t, ensure_ascii=False), encoding="utf-8")
+    return tmp_path, t
+
+
+def slides_text(pptx):
+    from pptx import Presentation
+    prs = Presentation(str(pptx))
+    out = []
+    for s in prs.slides:
+        txt = " ".join(p.text for sh in s.shapes if sh.has_text_frame for p in sh.text_frame.paragraphs)
+        notes = s.notes_slide.notes_text_frame.text if s.has_notes_slide else ""
+        out.append((txt, notes, s))
+    return out
+
+
+def test_samples_are_valid():
+    for f in ("rawaq-cold-brew-treatment.json", "khanjar-short-treatment.json"):
+        jsonschema.validate(json.loads((SAMPLES / f).read_text(encoding="utf-8")), SCHEMA)
+
+
+def test_draft_deck(rawaq):
+    job, t = rawaq
+    out = run(SCRIPTS / "build_treatment.py", job / "treatment.json", "--no-pdf")
+    pptx = next(job.glob("*draft-v2.pptx"))
+    sl = slides_text(pptx)
+    assert "slides" in out and len(sl) >= 14
+    allt = " ".join(x for x, _, _ in sl)
+    assert "The heat breaks" in allt and "Draft v2" in allt and "suggested" in allt and "Brief checklist" in allt
+    assert "00:05–00:12" in allt, "timed beats"
+    assert any("a01" in n for _, n, _ in sl), "speaker notes trace the words to the answers"
+    pics = sum(1 for _, _, s in sl for sh in s.shapes if sh.shape_type == 13)
+    assert pics >= 6, "image-led: frames on cover, idea, look, camera, beats, references"
+
+
+def test_final_refuses_then_draws_clean(rawaq):
+    job, t = rawaq
+    r = subprocess.run([sys.executable, SCRIPTS / "build_treatment.py", job / "treatment.json", "--final", "--no-pdf"], capture_output=True, text=True)
+    assert r.returncode == 1 and "wardrobe_art" in r.stdout and "Grandfather" in r.stdout
+    for s in t["sections"]:
+        if s["status"] == "suggested":
+            s["status"] = "approved"
+    for p in t["people"]:
+        p["status"] = "approved"
+    (job / "treatment.json").write_text(json.dumps(t, ensure_ascii=False), encoding="utf-8")
+    run(SCRIPTS / "build_treatment.py", job / "treatment.json", "--final", "--no-pdf")
+    allt = " ".join(x for x, _, _ in slides_text(next(job.glob("*-treatment.pptx"))))
+    assert "Draft" not in allt and "Brief checklist" not in allt and "suggested" not in allt
+
+
+def test_gap_shows_what_to_decide(rawaq):
+    job, t = rawaq
+    next(s for s in t["sections"] if s["id"] == "camera").update(status="gap", questions=["Handheld or locked?"])
+    (job / "treatment.json").write_text(json.dumps(t, ensure_ascii=False), encoding="utf-8")
+    run(SCRIPTS / "build_treatment.py", job / "treatment.json", "--no-pdf")
+    allt = " ".join(x for x, _, _ in slides_text(next(job.glob("*draft-v2.pptx"))))
+    assert "Still to decide" in allt and "Handheld or locked?" in allt
+
+
+def test_arabic_deck_is_right_to_left(tmp_path):
+    t = json.loads((SAMPLES / "khanjar-short-treatment.json").read_text(encoding="utf-8"))
+    frames(tmp_path)
+    (tmp_path / "treatment.json").write_text(json.dumps(t, ensure_ascii=False), encoding="utf-8")
+    run(SCRIPTS / "build_treatment.py", tmp_path / "treatment.json", "--no-pdf")
+    sl = slides_text(next(tmp_path.glob("*.pptx")))
+    assert "الليلة الأخيرة" in sl[0][0] and "ما زال للقرار" in " ".join(x for x, _, _ in sl)
+    xml = "".join(sh._element.xml for _, _, s in sl[:4] for sh in s.shapes if sh.has_text_frame)
+    assert 'rtl="1"' in xml and 'algn="r"' in xml and "a:cs" in xml and "IBM Plex Sans Arabic" in xml
+
+
+def test_check_passes_sample_and_blocks_final(rawaq):
+    job, t = rawaq
+    errs, warns = CT.check(t, None, job)
+    assert not errs and any("only suggested" in w for w in warns)
+    r = subprocess.run([sys.executable, SCRIPTS / "check_treatment.py", job / "treatment.json", "--final"], capture_output=True, text=True)
+    assert r.returncode == 1
+
+
+def test_check_catches_real_problems(rawaq):
+    job, t = rawaq
+    t["beats"][1]["t_in"] = 4          # overlap
+    t["beats"][-1]["t_out"] = 28       # ends early
+    t["must_haves"][0]["addressed_in"] = ["nowhere"]
+    t["must_haves"][1]["status"] = "open"
+    t["references"][0]["image"] = "frames/missing.jpg"
+    t["deliverables"].append({"label": "Long", "length_s": 45})
+    next(s for s in t["sections"] if s["id"] == "note")["text"] = "The street changes when the sun drops and the friends arrive with coffee for everyone in the lane."
+    t["places"][0]["permit"] = ""
+    t["production"]["permits"] = []
+    t["beats"][2]["picture"] += " A drone rises over the lane."
+    t["sections"][0]["text"] += " Like a cocktail bar on the corner."
+    errs, warns = CT.check(t, None, job)
+    e, w = " | ".join(errs), " | ".join(warns)
+    assert "overlap" in e and "end at 28" in e and "'nowhere'" in e and "mh02 still open" in e
+    assert "missing.jpg" in e and "longer than the main film" in e
+    assert "first person" in w and "cocktail" in w and "drone" in w and "permit" in w
+
+
+def test_check_traces_answers(rawaq):
+    job, t = rawaq
+    errs, _ = CT.check(t, [{"id": "a01"}], job)
+    assert any("answer_ids not in answers.json" in x for x in errs)
+
+
+@pytest.mark.skipif(not (__import__("shutil").which("soffice") or __import__("shutil").which("libreoffice")), reason="LibreOffice not installed")
+def test_pdf_has_nothing_running_off_the_slides(rawaq):
+    job, t = rawaq
+    run(SCRIPTS / "build_treatment.py", job / "treatment.json")
+    pdf = next(job.glob("*draft-v2.pdf"))
+    assert CT.deck_issues(pdf) == []

@@ -1,0 +1,38 @@
+{
+ "schema": "zamakan-treatment/1",
+ "kind": "short",
+ "lang": "ar",
+ "title": "الليلة الأخيرة",
+ "director": "مخرج تجريبي (شخصية خيالية)",
+ "runtime_min": 15,
+ "version": 1,
+ "changelog": [{"version": 1, "date": "2027-01-05", "note": "المسودة الأولى من الجولة الأولى"}],
+ "cover": "f1",
+ "sections": [
+  {"id": "logline", "status": "from_director", "text": "حارس ليلي في متحف يُغلق بعد أسبوع يأخذ خنجراً قديماً في ليلته الأخيرة ليعيده إلى قرية أبيه، ثم يعيده قبل الفجر.", "answer_ids": ["a01"], "references": ["f1"]},
+  {"id": "statement", "status": "drafted", "text": "أريد فيلماً عن رجل يحرس أشياء الآخرين طوال حياته، ثم يقرر مرة واحدة أن يحرس شيئاً يخصّه.\nسأصوّره هادئاً وليلياً، بضحكة خفيفة، كأن نزوى نفسها تراقبه وتتستر عليه حتى الفجر.", "answer_ids": ["a01", "a02"]},
+  {"id": "synopsis", "status": "drafted", "text": "يتحدث سالم كل ليلة مع خنجر في الواجهة كأنه صديق. يعرف أن المتحف سيُغلق وأن القطع ستُنقل إلى مسقط.\nفي ليلته الأخيرة يحمل الخنجر في سيارته القديمة إلى قرية أبيه، يمرّ بالطرق والأودية، ثم يعود به قبل الفجر ويضعه في مكانه.", "answer_ids": ["a01"]},
+  {"id": "characters", "status": "drafted", "answer_ids": ["a04"]},
+  {"id": "world", "status": "drafted", "answer_ids": ["a05"]},
+  {"id": "look", "status": "drafted", "text": "ليل أزرق دافئ، مصابيح صفراء قليلة.\nالمتحف بارد ومرتب، القرية ترابية ومفتوحة على السماء.", "answer_ids": ["a02"], "references": ["f1", "f2"]},
+  {"id": "camera", "status": "gap", "questions": ["هل تتحرك الكاميرا مع سالم أم تراقبه من بعيد؟", "لقطات طويلة ثابتة أم محمولة باليد؟"]},
+  {"id": "sound", "status": "suggested", "text": "صمت الليل وصوت السيارة القديمة، ولحن عود واحد عند وصوله إلى القرية."},
+  {"id": "structure", "status": "gap", "questions": ["متى يقرر أن يأخذ الخنجر: في البداية أم في المنتصف؟"]},
+  {"id": "references", "status": "drafted"},
+  {"id": "production", "status": "drafted", "answer_ids": ["a06"]}
+ ],
+ "people": [
+  {"name": "سالم، ٦٠", "role": "الحارس", "description": "هادئ، يتكلم مع الأشياء أكثر من الناس.", "casting": "ممثل عُماني بخبرة مسرحية.", "status": "drafted"},
+  {"name": "الخنجر", "role": "الصديق", "description": "قطعة من قرية أبيه، صامتة لكنها حاضرة في كل مشهد.", "status": "drafted"}
+ ],
+ "places": [
+  {"name": "متحف صغير", "where": "نزوى", "description": "واجهات زجاجية، إضاءة ليلية خافتة.", "permit": "تصريح من وزارة التراث والسياحة.", "status": "drafted"},
+  {"name": "قرية الأب", "where": "الجبل الأخضر", "description": "بيوت طينية وسماء مفتوحة.", "permit": "موافقة أهل القرية.", "status": "suggested"}
+ ],
+ "palette": ["#1E2A44", "#E8B04B", "#7A5C3E", "#D9CBB0"],
+ "references": [
+  {"id": "f1", "title": "ليل المتحف", "maker": "إطار تجريبي", "year": 2026, "image": "frames/r2.jpg", "for": ["look"], "source": "director"},
+  {"id": "f2", "title": "طريق الوادي", "maker": "إطار تجريبي", "year": 2026, "image": "frames/r1.jpg", "for": ["look"], "source": "director"}
+ ],
+ "production": {"shoot_days": 5, "budget_level": 2, "crew": "12", "kit": ["كاميرا خفيفة", "إضاءة LED صغيرة"], "permits": ["وزارة التراث والسياحة", "بلدية نزوى"], "risks": ["التصوير الليلي في الأودية"], "status": "drafted", "answer_ids": ["a06"]}
+}
