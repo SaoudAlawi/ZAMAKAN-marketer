@@ -335,6 +335,7 @@ def test_check_blind_run_findings(rawaq):
     intake = {"must_haves": [{"text": "No littering or plastic in nature without someone carrying it out."}]}
     t["people"].append({"name": "Mariam", "role": "daughter, 8", "description": "counts the kilometres", "access": "pending"})
     t["production"]["risks"] = ["Traffic"]
+    t["production"]["permits"] = [x for x in t["production"]["permits"] if "Guardian" not in x]
     next(s for s in t["sections"] if s["id"] == "camera")["questions"] = ["Car rig or tow?"]
     t["deliverables"][0]["status"] = "suggested"
     errs, warns = CT.check(t, None, job, final=True, intake=intake)
