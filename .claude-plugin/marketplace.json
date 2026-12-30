@@ -1,12 +1,15 @@
 {
   "name": "zamakan-marketer",
-  "owner": { "name": "Saoud Alawi", "url": "https://github.com/SaoudAlawi" },
+  "owner": {
+    "name": "Saoud Alawi",
+    "url": "https://github.com/SaoudAlawi"
+  },
   "description": "ZAMAKAN's marketing and creative skills for Claude Code",
   "plugins": [
     {
       "name": "zamakan",
       "source": "./plugins/zamakan",
-      "description": "Campaign references and creative territories, cinematic shot references, and client design systems, in Arabic and English"
+      "description": "Campaign references and creative territories, cinematic shot references, director's treatments, help for screenwriters, and client design systems, in Arabic and English"
     }
   ]
 }

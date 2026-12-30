@@ -1,7 +1,7 @@
 {
   "name": "zamakan",
-  "version": "1.11.0",
-  "description": "Marketing and creative skills from ZAMAKAN, an Omani agency, in Arabic and English: verified campaign references and creative territories (board, deck, report), cinematic shot references and filmmaker viewing programmes, help for screenwriters (structure templates, an Arabic-ready script formatter and colour-coded script notes), and client brand files turned into a design system.",
+  "version": "1.12.0",
+  "description": "Marketing and creative skills from ZAMAKAN, an Omani agency, in Arabic and English: verified campaign references and creative territories (board, deck, report), cinematic shot references and filmmaker viewing programmes, director's treatments built with the director in a quick question back-and-forth, help for screenwriters (structure templates, an Arabic-ready script formatter and colour-coded script notes), and client brand files turned into a design system.",
   "author": {
     "name": "ZAMAKAN (Saoud Alawi)",
     "url": "https://github.com/SaoudAlawi"
@@ -17,6 +17,8 @@
     "design-system",
     "arabic",
     "gcc",
-    "oman"
+    "oman",
+    "treatment",
+    "director"
   ]
 }
