@@ -91,10 +91,22 @@ def test_rounds(tmp_path):
     assert r1["round"] == 1 and len(r1["questions"]) <= 4
     assert [q["id"] for q in r1["questions"]][:2] == ["angle", "feel"]
     assert all(q.get("options") or q.get("suggest") for q in r1["questions"])
+    assert len(r1["questions"]) == 4, "round 1 fills its screen with the biggest round-2 questions"
+    assert "must_haves" in r1, "options get checked against the brief's must-haves"
     for q in r1["questions"]:
         run(SCRIPTS / "treatment.py", "answer", tmp_path, "--q", q["id"], "--text", "x")
+    assert nxt().get("draft_first"), "after round 1: write the draft before asking more"
+    t = json.loads((tmp_path / "treatment.json").read_text(encoding="utf-8"))
+    for s in t["sections"]:
+        if s["id"] in ("idea", "note", "film"):
+            s["status"] = "drafted"
+    (tmp_path / "treatment.json").write_text(json.dumps(t), encoding="utf-8")
     r2 = nxt()
     assert r2["round"] == 2 and r2["questions"] and not {q["id"] for q in r2["questions"]} & {q["id"] for q in r1["questions"]}
+    run(SCRIPTS / "treatment.py", "answer", tmp_path, "--q", r2["questions"][0]["id"], "--skip")
+    run(SCRIPTS / "treatment.py", "answer", tmp_path, "--q", r2["questions"][1]["id"], "--brief", "brief line")
+    again = {q["id"] for q in nxt()["questions"]}
+    assert not again & {r2["questions"][0]["id"], r2["questions"][1]["id"]}, "skipped and brief-answered questions never come back"
     run(SCRIPTS / "treatment.py", "answer", tmp_path, "--q", "deadline", "--text", "Today")
     hurry = nxt()
     assert hurry["hurry"] and len(hurry["questions"]) <= 2 and all(
@@ -110,6 +122,22 @@ def test_closed_sections_stop_their_questions(tmp_path):
     (tmp_path / "treatment.json").write_text(json.dumps(t), encoding="utf-8")
     ids = [q["id"] for q in json.loads(run(SCRIPTS / "treatment.py", "next", tmp_path, "--round", "1"))["questions"]]
     assert "angle" not in ids and "feel" not in ids
+
+
+def test_arabic_options_and_doc_order(tmp_path):
+    run(SCRIPTS / "treatment.py", "new", tmp_path, "--kind", "branded-doc", "--title", "X", "--lang", "ar")
+    for q in ("angle", "feel", "deadline", "frames", "runtime"):
+        run(SCRIPTS / "treatment.py", "answer", tmp_path, "--q", q, "--skip")
+    t = json.loads((tmp_path / "treatment.json").read_text(encoding="utf-8"))
+    for s in t["sections"]:
+        s["status"] = "drafted" if s["id"] in ("idea", "note") else s["status"]
+    (tmp_path / "treatment.json").write_text(json.dumps(t), encoding="utf-8")
+    qs = json.loads(run(SCRIPTS / "treatment.py", "next", tmp_path))["questions"]
+    ids = [q["id"] for q in qs]
+    assert "cast_type" not in ids and ("consent" in ids or "access" in ids), "a doc asks access and consent early"
+    for q in qs:
+        for o in q.get("options", []):
+            assert T.is_arabic(o["label"]), f"{q['id']}: Arabic label for an Arabic deck"
 
 
 def test_answers_are_numbered_and_traced(tmp_path):
@@ -228,7 +256,8 @@ def test_check_catches_real_problems(rawaq):
     t["sections"][0]["text"] += " Like a cocktail bar on the corner."
     errs, warns = CT.check(t, None, job)
     e, w = " | ".join(errs), " | ".join(warns)
-    assert "overlap" in e and "end at 28" in e and "'nowhere'" in e and "mh02 still open" in e
+    assert "overlap" in e and "end at 28" in e and "'nowhere'" in e and "mh02 still open" in w, "open must-haves: draft warning"
+    assert any("mh02 still open" in x for x in CT.check(t, None, job, final=True)[0]), "…and an error on a final"
     assert "missing.jpg" in e and "longer than the main film" in e
     assert "first person" in w and "cocktail" in w and "drone" in w and "permit" in w
 
@@ -297,3 +326,31 @@ def test_skill_is_wired():
         assert script in md
     jsonschema.validate(json.loads((SKILL / "references/example-commercial.json").read_text(encoding="utf-8")), SCHEMA)
     assert (REPO / "plugins/zamakan/skills/zamakan-treatment/SKILL.md").exists(), "ships with the plugin"
+
+
+def test_check_blind_run_findings(rawaq):
+    """What the blind runs found the checks missed: dropped brief lines, children without guardian consent, pending
+    access, weather without a contingency, open questions on a final, suggested versions."""
+    job, t = rawaq
+    intake = {"must_haves": [{"text": "No littering or plastic in nature without someone carrying it out."}]}
+    t["people"].append({"name": "Mariam", "role": "daughter, 8", "description": "counts the kilometres", "access": "pending"})
+    t["production"]["risks"] = ["Traffic"]
+    next(s for s in t["sections"] if s["id"] == "camera")["questions"] = ["Car rig or tow?"]
+    t["deliverables"][0]["status"] = "suggested"
+    errs, warns = CT.check(t, None, job, final=True, intake=intake)
+    w = " | ".join(warns)
+    assert "littering" in w and "guardian consent" in w and "access to Mariam is pending" in w
+    assert "weather" in w and "Car rig or tow?" in w and any("version 'Hero' is only suggested" in x for x in warns + errs)
+    r = subprocess.run([sys.executable, SCRIPTS / "check_treatment.py", job / "treatment.json", "--deck", job / "nope.pdf"], capture_output=True, text=True)
+    assert "deck not found" in r.stdout and "Traceback" not in r.stderr
+
+
+def test_intake_mandatories_section_and_arabic_negatives(tmp_path):
+    brief = tmp_path / "b.md"
+    brief.write_text("# Brief\n\nTreatments due 2027-06-02. Delivery of the film 2027-08-01.\n\n## Mandatories\n"
+                     "- Show the new bottle twice.\n- No littering in nature.\n- Arabic voice-over in Omani dialect.\n\n"
+                     "## العميل\n- لا نريد مقابلات مع موظفي البنك.\n- الفيلم بالعربية مع ترجمة إنجليزية.\n", encoding="utf-8")
+    run(SCRIPTS / "intake.py", brief, "--out", tmp_path / "job")
+    info = json.loads((tmp_path / "job/intake.json").read_text(encoding="utf-8"))
+    texts = [m["text"] for m in info["must_haves"]]
+    assert len(texts) == 5 and info["deadline"] == "2027-06-02"

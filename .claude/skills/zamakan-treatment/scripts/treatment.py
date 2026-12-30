@@ -14,7 +14,9 @@
 Usage:
   python treatment.py new <job> --kind commercial|short|feature|branded-doc --title "…" [--lang en|ar]
   python treatment.py next <job> [--round 1|2] [--max 4]
-  python treatment.py answer <job> --q <question id or 'free'> --text "what they said" [--question "…"]
+  python treatment.py answer <job> --q <question id or 'free'> --text "what they said" [--section look,camera]
+  python treatment.py answer <job> --q <id> --brief "the brief's line"      # the brief answers it: never ask
+  python treatment.py answer <job> --q <id> --skip                          # asked, no answer: don't ask again
   python treatment.py status <job>
   python treatment.py bump <job> --note "what changed"
   python treatment.py frames <job> --shots <shots job>/shots.json [--ids s1,s4] [--for look,camera]
@@ -37,8 +39,13 @@ def tfile(job):
     return p if p.suffix == ".json" else p / "treatment.json"
 
 
-def pick(known, kind, asked, round_=None, limit=4, open_sections=None, min_impact=1):
-    """Questions still worth asking, best first. known: fields already filled; asked: question ids already answered."""
+CLOSED = ("from_director", "approved")
+
+
+def pick(known, kind, asked, round_=None, limit=4, open_sections=None, min_impact=1, drafted=None):
+    """Questions still worth asking, best first. known: fields already filled; asked: question ids already answered
+    (or skipped). open_sections: gap or suggested; drafted: sections the skill wrote from the brief or answers, whose
+    questions still help (asked after the open ones). Sections the director wrote or approved close their questions."""
     kind_sections = {s["id"] for s in T.sections(kind)} if kind else set()
     out = []
     for q in T.questions():
@@ -50,24 +57,33 @@ def pick(known, kind, asked, round_=None, limit=4, open_sections=None, min_impac
             continue
         if round_ == 1 and q["round"] != 1:
             continue
+        rank = 0
         if q.get("section") and kind:
             secs = [s for s in [q["section"], *q.get("also", [])] if s in kind_sections]
             if not secs:
                 continue
-            if open_sections is not None and not any(s in open_sections for s in secs):
-                continue
-        out.append(q)
-    out.sort(key=lambda q: (q["round"], -q["impact"]))
-    return out[:limit]
+            if open_sections is not None:
+                if any(s in open_sections for s in secs):
+                    rank = 0
+                elif drafted is not None and any(s in drafted for s in secs):
+                    rank = 1  # confirm what the skill drafted, after the open sections
+                else:
+                    continue
+        out.append((q, rank))
+    out.sort(key=lambda x: (x[0]["round"], x[1], -x[0]["impact"]))
+    return [q for q, _ in out[:limit]]
 
 
 def ask_format(q, lang):
-    item = {"id": q["id"], "header": q["header"][:12], "question": q["ask_ar"] if lang == "ar" else q["ask"], "multiSelect": False,
+    ar = lang == "ar"
+    item = {"id": q["id"], "header": q["header"][:12], "question": q["ask_ar"] if ar else q["ask"], "multiSelect": False,
             "section": q.get("section"), "fills": q.get("fills")}
     if q.get("options"):
-        item["options"] = q["options"]
+        item["options"] = [{"label": o.get("label_ar", o["label"]) if ar else o["label"], "description": o["description"]} for o in q["options"]]
     else:
         item["suggest"] = q["suggest"]
+    if q.get("note"):
+        item["note"] = q["note"]
     return item
 
 
@@ -101,21 +117,32 @@ def nxt(job, round_, limit):
     ans = T.load_answers(tp)["answers"]
     asked = {a["q"] for a in ans}
     open_ = {s["id"] for s in t["sections"] if s["status"] in OPEN}
-    known = {k: t.get(k) for k in ("kind", "duration_s", "runtime_min", "deadline", "lang")}
-    hurry = any(a["q"] == "deadline" and "today" in a["answer"].lower() for a in ans) or any(
-        a["q"] == "deadline" and "اليوم" in a["answer"] for a in ans)
-    r1 = pick(known, t["kind"], asked, round_=1, limit=limit, open_sections=open_)
+    drafted = {s["id"] for s in t["sections"] if s["status"] not in OPEN and s["status"] not in CLOSED}
+    known = {k: t.get(k) for k in ("kind", "duration_s", "runtime_min", "deadline", "lang", "references")}
+    hurry = any(a["q"] == "deadline" and re.search(r"today|اليوم", a["answer"], re.I) for a in ans)
+    r1 = pick(known, t["kind"], asked, round_=1, limit=limit, open_sections=open_, drafted=drafted)
+    all_gaps = all(s["status"] == "gap" for s in t["sections"])
     if round_ == 1 or (round_ is None and r1):
         qs, rnd = r1, 1
+        if len(qs) < limit:  # fill the screen: the most important round-2 questions ride along
+            qs += [q for q in pick(known, t["kind"], asked | {q["id"] for q in qs}, round_=None, limit=limit, open_sections=open_, drafted=drafted, min_impact=4)
+                   if q["round"] == 2][:limit - len(qs)]
+    elif all_gaps and asked and round_ is None:
+        print(json.dumps({"round": 2, "draft_first": True, "questions": [],
+                          "message": "Round 1 is answered: write draft v1 now and show it; then run next again for round 2."}, ensure_ascii=False, indent=1))
+        return
     else:
-        qs = pick(known, t["kind"], asked, round_=None, limit=2 if hurry else limit, open_sections=open_, min_impact=4 if hurry else 1)
+        qs = pick(known, t["kind"], asked, round_=None, limit=2 if hurry else limit, open_sections=open_, drafted=drafted, min_impact=4 if hurry else 1)
         rnd = 2
-    out = {"round": rnd, "hurry": hurry, "questions": [ask_format(q, t["lang"]) for q in qs],
-           "open_sections": sorted(open_)}
+    out = {"round": rnd, "hurry": hurry, "questions": [ask_format(q, t["lang"]) for q in qs], "open_sections": sorted(open_)}
+    mh = [m["text"] for m in t.get("must_haves", []) if m["status"] != "not_applicable"]
+    if mh and qs:
+        out["must_haves"] = mh  # drop any option that would break one of these before you show it
     print(json.dumps(out, ensure_ascii=False, indent=1))
 
 
-def answer(job, q, text, question=None):
+def answer(job, q, text, question=None, sections=None, how="director"):
+    """how: director (their words), brief (the brief already answers it), skip (asked, no answer: don't ask again)."""
     tp = tfile(job)
     data = T.load_answers(tp)
     bank = {x["id"]: x for x in T.questions()}
@@ -123,11 +150,16 @@ def answer(job, q, text, question=None):
     t = T.load(tp) if tp.exists() else {}
     item = {"id": aid, "q": q, "question": question or (bank[q]["ask_ar" if t.get("lang") == "ar" else "ask"] if q in bank else ""),
             "answer": text, "at": T.now()}
-    if q in bank and bank[q].get("section"):
-        item["section"] = bank[q]["section"]
+    if how != "director":
+        item["source"] = how
+    secs = sections or ([bank[q]["section"]] if q in bank and bank[q].get("section") else [])
+    if secs:
+        item["section"] = secs[0]
+        if len(secs) > 1:
+            item["sections"] = secs
     data["answers"].append(item)
     T.save(T.answers_path(tp), data)
-    print(f"OK: {aid} ({q}) recorded → {T.answers_path(tp)}")
+    print(f"OK: {aid} ({q}{', ' + how if how != 'director' else ''}) recorded → {T.answers_path(tp)}")
 
 
 def status(job):
@@ -207,8 +239,12 @@ def main():
     c = sub.add_parser("answer")
     c.add_argument("job")
     c.add_argument("--q", required=True)
-    c.add_argument("--text", required=True)
+    g = c.add_mutually_exclusive_group(required=True)
+    g.add_argument("--text", help="the director's answer, word for word")
+    g.add_argument("--brief", help="the brief already answers it: quote the line")
+    g.add_argument("--skip", action="store_true", help="asked, no answer: don't ask it again")
     c.add_argument("--question")
+    c.add_argument("--section", help="sections this answer feeds, comma-separated (for --q free)")
     d = sub.add_parser("status")
     d.add_argument("job")
     e = sub.add_parser("bump")
@@ -225,7 +261,8 @@ def main():
     elif x.cmd == "next":
         nxt(x.job, x.round, min(4, x.max))
     elif x.cmd == "answer":
-        answer(x.job, x.q, x.text, x.question)
+        how = "brief" if x.brief else ("skip" if x.skip else "director")
+        answer(x.job, x.q, x.text or x.brief or "(no answer)", x.question, x.section.split(",") if x.section else None, how)
     elif x.cmd == "status":
         status(x.job)
     elif x.cmd == "frames":

@@ -548,6 +548,7 @@ def blockers(t, allow_suggested=False):
         for key in ("beats", "people", "places"):
             one = {"beats": "beat", "people": "person", "places": "place"}[key]
             out += [f"{one} '{x.get('name') or x.get('id')}' is only suggested" for x in t.get(key, []) if x.get("status") == "suggested"]
+        out += [f"version '{d['label']}' is only suggested" for d in t.get("deliverables", []) if d.get("status") == "suggested"]
     out += [f"must-have {m['id']} is still open: {m['text'][:60]}" for m in t.get("must_haves", []) if m["status"] == "open"]
     return out
 

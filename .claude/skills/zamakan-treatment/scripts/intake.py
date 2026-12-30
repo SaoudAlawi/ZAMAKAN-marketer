@@ -30,7 +30,14 @@ MIN = re.compile(r"(?<![\d:])(\d{1,3})\s*(?:min|mins|minutes|دقيقة|دقائ
 FORMATS = re.compile(r"\b(16:9|9:16|1:1|4:5|4:3|2\.39:1)\b|\b(vertical|square|landscape)\b|عمودي|مربع|أفقي", re.I)
 DATE = re.compile(r"\b(20\d\d-\d\d-\d\d|\d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* ?(?:20\d\d)?|"
                   r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{1,2}(?:, ?20\d\d)?)\b", re.I)
-DUE = re.compile(r"(?:due|deadline|deliver(?:ed)? by|submit(?:ted)? by|موعد التسليم|التسليم|آخر موعد)[^.\n]{0,40}?(20\d\d-\d\d-\d\d|\d{1,2} \w+ 20\d\d|\w+ \d{1,2},? 20\d\d)", re.I)
+DATE_ANY = r"(20\d\d-\d\d-\d\d|\d{1,2} \w+ 20\d\d|\w+ \d{1,2},? 20\d\d)"
+DUE = re.compile(r"(?:due|deadline|deliver(?:ed)? by|submit(?:ted)? by|موعد التسليم|التسليم|آخر موعد)[^.\n]{0,40}?" + DATE_ANY, re.I)
+PITCH = re.compile(r"treatment|pitch|proposal|director'?s? (?:response|deck)|المعالجة|معالجة|تريتمنت|العرض|الرؤية الإخراجية", re.I)
+MUST_HEAD = re.compile(r"^\W*(mandator\w*|must[- ]haves?|requirements?|do'?s and don'?ts|rules|non[- ]negotiables?|"
+                       r"المطلوب إلزامياً|إلزامي\w*|المتطلبات|الشروط|يجب)\W*$|^\W*(المطلوب إلزامياً|mandatories)\b", re.I)
+HEAD = re.compile(r"^\s*(#+\s|\*\*[^*]+\*\*\s*$|[A-Z\u0600-\u06FF][^.!?؟:]{0,40}:\s*$)")
+NEG = re.compile(r"^\W*(no|never|avoid|don'?t|do not|without|nothing)\b|^\W*(لا|بدون|دون|ممنوع|تجنب)\s|"
+                 r"\b(subtitle[sd]?|in arabic|in english|arabic first|voice-?over in)\b|ترجمة|بالعربية|بالإنجليزية|باللهجة", re.I)
 FORMAT_NAMES = {"vertical": "9:16", "عمودي": "9:16", "square": "1:1", "مربع": "1:1", "landscape": "16:9", "أفقي": "16:9"}
 
 
@@ -49,7 +56,14 @@ def read(path):
     return [(p.name, p.read_text(encoding="utf-8-sig", errors="replace"))]
 
 
-def sentences(text):
+def sentences(text, with_heads=False):
+    for raw in re.split(r"\n+", text):
+        line = raw.strip(" \t•-*–·")
+        if with_heads and line:
+            yield ("head", raw.strip()) if (HEAD.match(raw.strip()) or MUST_HEAD.match(line)) else ("line", raw.strip())
+            continue
+    if with_heads:
+        return
     for line in re.split(r"\n+", text):
         line = line.strip(" \t•-*–·")
         if not line:
@@ -85,16 +99,35 @@ def scan(pages):
     dates = list(dict.fromkeys(m.group(0) for m in DATE.finditer(text)))
     if dates:
         out["dates"] = dates
-    due = DUE.search(text)
-    if due:
-        out["deadline"] = due.group(1)
+    for m in DUE.finditer(text):  # the treatment's own due date, not the film's delivery date
+        around = text[max(0, m.start() - 60):m.end()]
+        if PITCH.search(around):
+            out["deadline"] = m.group(1)
+            break
+        out.setdefault("delivery_date", m.group(1))
     must, seen = [], set()
+
+    def add(s, where):
+        key = re.sub(r"\W+", "", s.lower())[:80]
+        if 3 <= T.words(s) <= 60 and key not in seen:
+            seen.add(key)
+            must.append({"id": f"mh{len(must) + 1:02d}", "text": s, "source": where, "status": "open"})
+
     for where, t in pages:
-        for s in sentences(t.translate(T.DIGITS)):
-            key = re.sub(r"\W+", "", s.lower())[:80]
-            if MUST.search(s) and 3 <= T.words(s) <= 60 and key not in seen:
-                seen.add(key)
-                must.append({"id": f"mh{len(must) + 1:02d}", "text": s, "source": where, "status": "open"})
+        in_must = False
+        for kind, line in sentences(t.translate(T.DIGITS), with_heads=True):
+            clean = line.strip(" \t•-*–·#")
+            if kind == "head":
+                in_must = bool(MUST_HEAD.match(clean.strip("*: "))) or bool(re.search(r"mandator|must-have|إلزامي|المطلوب", clean, re.I))
+                continue
+            bullet = bool(re.match(r"^\s*([-•*–·]|\d+[.)])\s", line))
+            if (in_must and bullet) or MUST.search(clean) or (bullet and NEG.search(clean)):
+                if T.words(clean) <= 45:
+                    add(clean, where)
+                else:
+                    for sub in sentences(clean):
+                        if MUST.search(sub) or NEG.search(sub):
+                            add(sub, where)
     out["must_haves"] = must
     return out, text
 
@@ -128,6 +161,8 @@ def main():
         print(f"  formats: {', '.join(info['formats'])}")
     if info.get("deadline"):
         print(f"  treatment due: {info['deadline']}")
+    if info.get("delivery_date"):
+        print(f"  a delivery date (the film's, not the treatment's?): {info['delivery_date']}")
     if info.get("dates"):
         print(f"  dates: {', '.join(info['dates'][:4])}")
     print(f"  must-haves: {len(info['must_haves'])} candidates (keep the real ones in treatment.json)")
