@@ -1,0 +1,74 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://zamakan.agency/schemas/treatment/1",
+ "title": "ZAMAKAN director's treatment",
+ "description": "Written by Claude from the brief and the director's answers (answers.json); build_treatment.py draws the deck from it and check_treatment.py checks it. Every section says where its words came from.",
+ "type": "object",
+ "required": ["schema", "kind", "lang", "title", "sections"],
+ "additionalProperties": false,
+ "properties": {
+  "schema": {"const": "zamakan-treatment/1"},
+  "kind": {"enum": ["commercial", "short", "feature", "branded-doc"]},
+  "lang": {"enum": ["en", "ar"], "description": "language of the deck"},
+  "title": {"type": "string", "minLength": 1},
+  "title_ar": {"type": "string"},
+  "brand": {"type": "string"},
+  "client": {"type": "string"},
+  "agency": {"type": "string"},
+  "director": {"type": "string"},
+  "production_company": {"type": "string"},
+  "contact": {"type": "string", "description": "shown on the closing slide"},
+  "market": {"type": "string", "description": "where it shoots / airs (ISO-2 or a name); default from zamakan-core/agency.json"},
+  "duration_s": {"type": "number", "exclusiveMinimum": 0, "description": "commercial: main film length"},
+  "runtime_min": {"type": "number", "exclusiveMinimum": 0, "description": "short / feature / doc"},
+  "deliverables": {"type": "array", "items": {"type": "object", "required": ["label"], "additionalProperties": false, "properties": {
+   "label": {"type": "string"}, "length_s": {"type": "number"}, "format": {"type": "string", "description": "16:9, 9:16, 1:1, 4:5"},
+   "note": {"type": "string", "description": "how this version keeps the idea"}, "status": {"$ref": "#/$defs/status"}}}},
+  "deadline": {"type": "string"},
+  "cover": {"type": "string", "description": "id of the reference used on the cover"},
+  "design": {"type": "string", "description": "the director's / production house's design system folder, or DESIGN.md"},
+  "version": {"type": "integer", "minimum": 1},
+  "changelog": {"type": "array", "items": {"type": "object", "required": ["version", "note"], "additionalProperties": false, "properties": {
+   "version": {"type": "integer"}, "date": {"type": "string"}, "note": {"type": "string"}}}},
+  "must_haves": {"type": "array", "items": {"type": "object", "required": ["id", "text", "status"], "additionalProperties": false, "properties": {
+   "id": {"$ref": "#/$defs/id"}, "text": {"type": "string"}, "source": {"type": "string", "description": "where in the brief, e.g. 'brief p2'"},
+   "status": {"enum": ["open", "addressed", "not_applicable"]}, "addressed_in": {"type": "array", "items": {"type": "string"}},
+   "note": {"type": "string"}}}},
+  "sections": {"type": "array", "items": {"$ref": "#/$defs/section"}},
+  "beats": {"type": "array", "items": {"type": "object", "required": ["id"], "additionalProperties": false, "properties": {
+   "id": {"$ref": "#/$defs/id"}, "title": {"type": "string"}, "t_in": {"type": "number", "minimum": 0}, "t_out": {"type": "number", "minimum": 0},
+   "picture": {"type": "string"}, "sound": {"type": "string"}, "text": {"type": "string"}, "image": {"type": "string", "description": "reference id"},
+   "status": {"$ref": "#/$defs/status"}, "answer_ids": {"$ref": "#/$defs/answer_ids"}}}},
+  "people": {"type": "array", "items": {"type": "object", "required": ["name"], "additionalProperties": false, "properties": {
+   "name": {"type": "string"}, "role": {"type": "string"}, "description": {"type": "string"}, "casting": {"type": "string"},
+   "access": {"enum": ["confirmed", "pending", "none", "n/a"]}, "image": {"type": "string", "description": "reference id"},
+   "status": {"$ref": "#/$defs/status"}, "answer_ids": {"$ref": "#/$defs/answer_ids"}}}},
+  "places": {"type": "array", "items": {"type": "object", "required": ["name"], "additionalProperties": false, "properties": {
+   "name": {"type": "string"}, "where": {"type": "string"}, "description": {"type": "string"}, "permit": {"type": "string"},
+   "image": {"type": "string", "description": "reference id"}, "status": {"$ref": "#/$defs/status"}, "answer_ids": {"$ref": "#/$defs/answer_ids"}}}},
+  "palette": {"type": "array", "items": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"}},
+  "references": {"type": "array", "items": {"type": "object", "required": ["id", "title"], "additionalProperties": false, "properties": {
+   "id": {"$ref": "#/$defs/id"}, "title": {"type": "string"}, "maker": {"type": "string"}, "year": {"type": "integer"},
+   "image": {"type": "string", "description": "local image path, relative to treatment.json"}, "url": {"type": "string"},
+   "note": {"type": "string", "description": "what to take from it"}, "credit": {"type": "string"},
+   "for": {"type": "array", "items": {"type": "string"}, "description": "section ids this frame supports"},
+   "source": {"type": "string", "description": "e.g. shots.json s3, or 'director'"}}}},
+  "production": {"type": "object", "additionalProperties": false, "properties": {
+   "shoot_days": {"type": "number", "minimum": 0}, "prep_days": {"type": "number", "minimum": 0}, "budget_level": {"type": "integer", "minimum": 1, "maximum": 4},
+   "crew": {"type": "string"}, "kit": {"type": "array", "items": {"type": "string"}}, "permits": {"type": "array", "items": {"type": "string"}},
+   "risks": {"type": "array", "items": {"type": "string"}}, "schedule": {"type": "string"}, "status": {"$ref": "#/$defs/status"},
+   "answer_ids": {"$ref": "#/$defs/answer_ids"}}}
+ },
+ "$defs": {
+  "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$"},
+  "status": {"enum": ["gap", "suggested", "drafted", "from_director", "approved"],
+   "description": "gap = not answered yet; suggested = the skill's own idea, not yet kept by the director; drafted = written by the skill from the director's answers; from_director = the director's own words; approved = the director signed it off"},
+  "answer_ids": {"type": "array", "items": {"type": "string"}, "description": "answers.json ids (a01…) or 'brief' this came from"},
+  "section": {"type": "object", "required": ["id", "status"], "additionalProperties": false, "properties": {
+   "id": {"$ref": "#/$defs/id"}, "status": {"$ref": "#/$defs/status"}, "text": {"type": "string"},
+   "bullets": {"type": "array", "items": {"type": "string"}}, "answer_ids": {"$ref": "#/$defs/answer_ids"},
+   "questions": {"type": "array", "items": {"type": "string"}, "description": "what is still open (shown on draft decks)"},
+   "references": {"type": "array", "items": {"type": "string"}, "description": "reference ids to show with this section"},
+   "title": {"type": "string", "description": "override the section's default title"}}}
+ }
+}

@@ -1,0 +1,104 @@
+{
+ "schema": "zamakan-treatment-sections/1",
+ "note": "Sections of a director's treatment per kind, in deck order. layout tells build_treatment.py which slide to draw; words is the range a reader takes in at a glance (treatments are read in minutes); required sections must be answered before --final. Sources: StudioBinder, Assemble and Soundstripe treatment guides; a5c-ai treatment-writing section list.",
+ "kinds": {
+  "commercial": {
+   "name": "Commercial", "name_ar": "إعلان",
+   "sections": [
+    {"id": "idea", "title": "The idea", "title_ar": "الفكرة", "layout": "statement", "required": true, "words": [8, 40],
+     "purpose": "The film in one or two sentences: what we see and why it lands the brand's message."},
+    {"id": "note", "title": "Director's note", "title_ar": "كلمة المخرج", "layout": "text", "required": true, "words": [80, 220], "first_person": true,
+     "purpose": "Why this idea, what I will bring, how it should feel. First person, warm, specific."},
+    {"id": "film", "title": "The film", "title_ar": "الفيلم", "layout": "beats", "required": true, "timed": true, "words": [60, 400],
+     "purpose": "Beat by beat with timecodes: picture and sound. Adds up to the main length."},
+    {"id": "look", "title": "Look & tone", "title_ar": "المظهر والنبرة", "layout": "look", "required": true, "words": [40, 160],
+     "purpose": "Palette, light, texture, mood; reference frames."},
+    {"id": "camera", "title": "Camera & light", "title_ar": "الكاميرا والإضاءة", "layout": "text", "required": true, "words": [40, 160],
+     "purpose": "Lenses, movement, framing, lighting approach."},
+    {"id": "casting", "title": "Casting", "title_ar": "اختيار الممثلين", "layout": "people", "required": true, "words": [20, 200],
+     "purpose": "Who we cast and why; real people or actors; age, presence, language."},
+    {"id": "locations", "title": "Locations", "title_ar": "مواقع التصوير", "layout": "places", "required": true, "words": [20, 200],
+     "purpose": "Where we shoot, what each place gives the film, permits."},
+    {"id": "wardrobe_art", "title": "Wardrobe & art direction", "title_ar": "الأزياء والديكور", "layout": "text", "required": false, "words": [30, 140],
+     "purpose": "Wardrobe, props, set dressing, colour discipline."},
+    {"id": "music_sound", "title": "Music & sound", "title_ar": "الموسيقى والصوت", "layout": "text", "required": true, "words": [30, 140],
+     "purpose": "Score or track direction, sound design, voice-over."},
+    {"id": "edit", "title": "Edit & pace", "title_ar": "المونتاج والإيقاع", "layout": "text", "required": false, "words": [20, 120],
+     "purpose": "Rhythm, transitions, how the cut builds."},
+    {"id": "versions", "title": "Versions & formats", "title_ar": "النسخ والمقاسات", "layout": "versions", "required": true, "words": [10, 140],
+     "purpose": "Cutdowns and aspect ratios, and how each version keeps the idea (not just a trim)."},
+    {"id": "brand_moments", "title": "Product & brand moments", "title_ar": "لحظات المنتج والعلامة", "layout": "list", "required": true, "words": [10, 140],
+     "purpose": "Where the product, logo, end frame and legal lines live in the film."},
+    {"id": "production", "title": "Production", "title_ar": "الإنتاج", "layout": "production", "required": true, "words": [20, 180],
+     "purpose": "Shoot days, kit, team, permits, risks, budget level."},
+    {"id": "references", "title": "References", "title_ar": "مراجع", "layout": "refs", "required": true, "words": [0, 120],
+     "purpose": "Frames that show the look; credited."}
+   ]
+  },
+  "short": {
+   "name": "Short film", "name_ar": "فيلم قصير",
+   "sections": [
+    {"id": "logline", "title": "Logline", "title_ar": "الفكرة في سطر", "layout": "statement", "required": true, "words": [12, 45],
+     "purpose": "Who, what they want, what stands in the way, in one sentence."},
+    {"id": "statement", "title": "Director's statement", "title_ar": "رؤية المخرج", "layout": "text", "required": true, "words": [120, 320], "first_person": true,
+     "purpose": "Why I need to make this film, why now, what the audience should leave with."},
+    {"id": "synopsis", "title": "Synopsis", "title_ar": "الملخص", "layout": "text", "required": true, "words": [120, 400],
+     "purpose": "The story start to end, present tense, ending included."},
+    {"id": "characters", "title": "Characters & casting", "title_ar": "الشخصيات والممثلون", "layout": "people", "required": true, "words": [40, 260],
+     "purpose": "Each main character: who they are, what they want, how we cast."},
+    {"id": "world", "title": "World & locations", "title_ar": "العالم والأماكن", "layout": "places", "required": true, "words": [40, 200],
+     "purpose": "Where and when; what each place means for the story."},
+    {"id": "look", "title": "Look & tone", "title_ar": "المظهر والنبرة", "layout": "look", "required": true, "words": [40, 180],
+     "purpose": "Palette, light, texture, genre feel; reference frames."},
+    {"id": "camera", "title": "Camera & light", "title_ar": "الكاميرا والإضاءة", "layout": "text", "required": true, "words": [40, 160],
+     "purpose": "How the camera tells the story: point of view, movement, lenses, light."},
+    {"id": "sound", "title": "Sound & music", "title_ar": "الصوت والموسيقى", "layout": "text", "required": true, "words": [30, 160],
+     "purpose": "Score, silence, diegetic sound, what the audience hears inside the character's head."},
+    {"id": "structure", "title": "Structure & pace", "title_ar": "البناء والإيقاع", "layout": "beats", "required": false, "words": [40, 300],
+     "purpose": "The film's movements or acts, and its rhythm."},
+    {"id": "references", "title": "References", "title_ar": "مراجع", "layout": "refs", "required": true, "words": [0, 120],
+     "purpose": "Frames and films that show the look and feel; credited."},
+    {"id": "production", "title": "Production plan", "title_ar": "خطة الإنتاج", "layout": "production", "required": true, "words": [30, 200],
+     "purpose": "Shoot days, budget level, team, schedule, risks."}
+   ]
+  },
+  "feature": {
+   "name": "Feature film", "name_ar": "فيلم طويل",
+   "inherits": "short",
+   "words_scale": 1.6,
+   "extra": [
+    {"id": "audience", "title": "Audience & market", "title_ar": "الجمهور والسوق", "layout": "text", "required": false, "words": [40, 200], "after": "statement",
+     "purpose": "Who the film is for, comparable films, festivals and distribution path."}
+   ]
+  },
+  "branded-doc": {
+   "name": "Branded documentary", "name_ar": "وثائقي لعلامة",
+   "sections": [
+    {"id": "idea", "title": "The idea", "title_ar": "الفكرة", "layout": "statement", "required": true, "words": [8, 45],
+     "purpose": "The story and why it belongs to this brand, in one or two sentences."},
+    {"id": "note", "title": "Director's note", "title_ar": "كلمة المخرج", "layout": "text", "required": true, "words": [80, 240], "first_person": true,
+     "purpose": "Why I want to tell it, my relationship to the subject, the feeling."},
+    {"id": "subjects", "title": "Subjects & access", "title_ar": "الشخصيات والوصول", "layout": "people", "required": true, "words": [30, 240],
+     "purpose": "The real people, what they bring, whether access is confirmed."},
+    {"id": "approach", "title": "Approach", "title_ar": "الأسلوب", "layout": "text", "required": true, "words": [60, 220],
+     "purpose": "Observational, interview, archive, re-enactment; how the brand appears without taking over."},
+    {"id": "structure", "title": "Structure", "title_ar": "البناء", "layout": "beats", "required": true, "words": [40, 300],
+     "purpose": "The film's movements, or the episodes of the series."},
+    {"id": "locations", "title": "Places", "title_ar": "الأماكن", "layout": "places", "required": false, "words": [20, 160],
+     "purpose": "Where we film, and permits."},
+    {"id": "look", "title": "Look & tone", "title_ar": "المظهر والنبرة", "layout": "look", "required": true, "words": [40, 160],
+     "purpose": "Palette, light, texture; reference frames."},
+    {"id": "sound", "title": "Sound & music", "title_ar": "الصوت والموسيقى", "layout": "text", "required": true, "words": [30, 140],
+     "purpose": "Interviews, ambience, score, narration or not."},
+    {"id": "deliverables", "title": "Deliverables", "title_ar": "المخرجات", "layout": "versions", "required": true, "words": [10, 160],
+     "purpose": "Hero film, episodes, cutdowns, social formats, languages and subtitles."},
+    {"id": "ethics", "title": "Ethics & consent", "title_ar": "الأخلاقيات والموافقات", "layout": "list", "required": true, "words": [10, 160],
+     "purpose": "Consent, releases, minors, sensitive topics, what subjects can review."},
+    {"id": "production", "title": "Production", "title_ar": "الإنتاج", "layout": "production", "required": true, "words": [20, 180],
+     "purpose": "Shoot days, crew size, kit, permits, risks, budget level."},
+    {"id": "references", "title": "References", "title_ar": "مراجع", "layout": "refs", "required": true, "words": [0, 120],
+     "purpose": "Frames and films that show the look; credited."}
+   ]
+  }
+ }
+}
