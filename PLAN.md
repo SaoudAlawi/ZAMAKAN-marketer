@@ -393,6 +393,58 @@ format read from a hand-laid board: section CANVAS, x/y in grid units, columns ~
 `--parent` out by title. Reruns re-sort and refresh only the legend. Checked live on all four boards (8/8, 8/8, 8/8,
 1/1 columns on the canvas) and by eye from Milanote's PNG export.
 
+## 3g. Feature 5: Director's treatment (`zamakan-treatment`), 📝 PLANNED (2026-12-30)
+**Goal:** a director gets a pitch-ready treatment as fast as possible through a short back-and-forth of questions.
+**Decisions with the user (2026-12-30):**
+- Formats first: **commercials**, **short / feature film**, **branded doc / content** (music videos later).
+- **The skill drafts the prose in the director's voice** (first person, like a treatment writer), built only from the
+  brief and the director's answers; anything the skill adds on its own is marked *suggested* until the director keeps it.
+  (Different from the script desk on purpose: a treatment is a pitch document, not the director's script.)
+- Delivered as a **visual deck (PDF + PPTX)**, landscape and image-led, in the director's or production house's brand
+  (design system), plus a **Milanote** pre-production board.
+**Prior art (2026-12-30):** no open-source skill with a question workflow and images. a5c-ai/babysitter
+`treatment-writing` writes narrative prose only (borrow its section list, not its code); StudioBinder, Assemble and
+Soundstripe agree on the core sections (idea, story, look and tone, camera and light, casting, locations, wardrobe and
+art, music and sound, edit and pace, references, production).
+
+**Workflow (what the director sees):**
+1. Drop in what exists (brief, script, song, voice note). `intake.py` reads it and fills every field it can, so no
+   question repeats the brief, and lists the brief's must-haves (product shots, logo, legal line, durations, versions).
+2. Round 1: one screen, at most 4 tap-to-answer questions (format and length, the angle in one line, the feeling in
+   three words, the deadline), chosen by impact from a question bank.
+3. Draft v1 fast: every section present, gaps clearly marked; real reference frames from the shot scout (verified,
+   credited).
+4. Round 2: only questions that change the treatment (casting, location, wardrobe, music…), each with 2–3 suggested
+   answers to tap.
+5. Iterate: answers in chat update only the affected sections; each version keeps a short changelog.
+6. Checks before it goes out: brief coverage, beat timings vs duration and cutdowns, gaps, feasibility (days, kit,
+   permits in Oman / the job's market), cultural fit; then a visual check of the deck.
+
+**Contract:** `treatment.json` (kind, title, brand/agency/director, duration and deliverables, language; must-haves with
+where each is answered; sections by kind, each with `text`, `status` drafted | from_director | suggested | gap, the
+answers it came from, open questions; references from shots.json) + `answers.json` (every question asked and its
+answer, so each sentence traces back to the director or the brief).
+
+**Sections by kind:**
+- commercial: idea in one line · director's note · the film beat by beat (timed) · look & tone · camera & light ·
+  casting · locations · wardrobe & art · music & sound · edit & pace · cutdowns & formats (30/15/6, 16:9 / 9:16) ·
+  product & brand moments · production notes · references
+- short / feature: logline · director's statement · synopsis · characters & casting · world & locations · look & tone ·
+  camera & light · sound & music · structure & pace · references · production plan (days, budget level, team)
+- branded doc: idea · director's note · subjects & access · approach (observational, interview, archive…) · structure ·
+  look & tone · sound · deliverables & series plan · ethics & consent · production notes · references
+
+**Build steps (each tested before the next):**
+- **T1** contract + question bank (per kind and section, impact-ranked, with suggested answers) + `intake.py`
+  (brief → known fields, must-haves, round-1 questions). Tests.
+- **T2** `build_treatment.py` (treatment.json → branded landscape deck PPTX + PDF, image-led, gaps visible in drafts,
+  `--final` refuses open gaps) + `check_treatment.py` (coverage, timings, gaps, feasibility, cultural flags, visual QA).
+  Tests + look at every page.
+- **T3** SKILL.md workflow (rounds, voice rules, when to call the shot scout / reference scout / script desk),
+  Milanote plan for treatment.json. Tests.
+- **T4** sample commercial brief (fictional client Rawaq) and a sample short-film idea; one blind run each where a
+  second agent plays the director answering questions; fix what it finds; docs; plugin version.
+
 ## 4. Build steps & test gates (Feature 1)
 
 | # | Step | Test gate | Status |
@@ -438,6 +490,8 @@ The no-skill baseline did several generic things worth building into the skill:
 5. Sample on-brand renders → belongs to a future *social post designer* sub-skill.
 
 ## 6. Progress log
+
+- 2026-12-30: Feature 5 planned (§3g): director's treatment with a question back-and-forth; commercials, short/feature, branded doc; drafts in the director's voice; deck PDF+PPTX + Milanote.
 
 - 2026-11-28: Milanote (§3f): every skill can build a pre-production board through the self-hosted Milanote MCP server; plan builder + protocol + tests; live test pending on the user's computer.
 - 2026-11-28: Milanote live test passed (story map board, 17 cards); columns now added in reverse, Unsorted-panel note, free-plan card warning.
