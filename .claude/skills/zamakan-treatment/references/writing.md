@@ -37,4 +37,6 @@ suggestions few and in their spirit; the draft deck tags them so the director ca
 
 ## Arabic
 Clear Modern Standard Arabic with the director's warmth; keep their dialect phrases where they carry feeling (a VO
-line, a title). Numbers can stay Western (00:05) for timecodes.
+line, a title). Numbers the deck writes itself (lengths, days, timecodes, page numbers) come out in Arabic-Indic
+digits; in your text, write numbers the same way for consistency. Match the director's gender in the first person and
+set `director_gender`.

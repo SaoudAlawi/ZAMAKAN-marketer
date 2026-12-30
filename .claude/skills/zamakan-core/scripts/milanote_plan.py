@@ -438,8 +438,9 @@ def from_treatment(t, src):
         sid = next((x for x in ("casting", "characters", "subjects") if x in secs), "casting")
         c = p.column("people", name(sid, "Casting"), "pink")
         for pe in people:
+            acc = {"confirmed": ("مؤكد", "confirmed"), "pending": ("قيد التفاوض", "in talks"), "none": ("ليس بعد", "not yet")}.get(pe.get("access"))
             p.note(f"person:{pe['name']}", c, lines(pe["name"], pe.get("role"), pe.get("description"), pe.get("casting"),
-                                                    pe.get("access") not in (None, "n/a") and f"access: {pe['access']}"),
+                                                    acc and (f"الوصول: {acc[0]}" if ar else f"Access: {acc[1]}")),
                    "yellow" if pe.get("status") == "suggested" else None)
     places = t.get("places", [])
     if places:
@@ -464,15 +465,29 @@ def from_treatment(t, src):
         c = p.column("production", name("production", "Production"), "grey")
         p.note("production", c, lines(
             prod.get("shoot_days") is not None and f"{'أيام التصوير' if ar else 'Shoot days'}: {prod['shoot_days']:g}",
-            prod.get("budget_level") and ("$" * prod["budget_level"]), prod.get("crew") and f"{'الفريق' if ar else 'Crew'}: {prod['crew']}",
+            prod.get("budget_level") and ((("الميزانية: " + ["منخفضة", "متوسطة", "عالية", "عالية جداً"][prod["budget_level"] - 1]) if ar else
+                                           f"Budget: {'$' * prod['budget_level']} ({['lean', 'mid', 'big', 'premium'][prod['budget_level'] - 1]})")),
+            prod.get("crew") and f"{'الفريق' if ar else 'Crew'}: {prod['crew']}",
             prod.get("schedule"), bullets("الأدوات" if ar else "Kit", prod.get("kit")), bullets("المخاطر" if ar else "Risks", prod.get("risks"))))
         todo += [f"{'تصريح' if ar else 'Permit'}: {x}" for x in prod.get("permits", [])]
+    for pe in people:
+        if pe.get("access") in ("pending", "none"):
+            todo.append(f"{'تأكيد الوصول' if ar else 'Confirm access'}: {pe['name']}")
     for s in t["sections"]:
+        if s["status"] != "gap" and s.get("questions"):
+            todo += s["questions"]
         if s["status"] == "gap":
             todo += s.get("questions") or [f"{name(s['id'], s['id'])}: {'ما زال للقرار' if ar else 'to decide'}"]
         elif s["status"] == "suggested":
             todo.append(f"{name(s['id'], s['id'])}: {'تأكيد المقترح' if ar else 'keep or change the suggestion'}")
     todo += [f"{m['id']}: {m['text']}" for m in t.get("must_haves", []) if m["status"] == "open"]
+    seen, uniq = set(), []
+    for x in todo:  # the same permit from a place and from production is one task
+        key = re.sub(r"\W+", "", x.split(":", 1)[-1].split("·")[-1].lower())
+        if key not in seen:
+            seen.add(key)
+            uniq.append(x)
+    todo = uniq
     if todo:
         c = p.column("decide", "ما زال للقرار" if ar else "Still to decide", "orange")
         p.todo("decide", c, "ما زال للقرار" if ar else "Still to decide", list(dict.fromkeys(todo)), "orange")

@@ -20,6 +20,7 @@ Usage:
   python treatment.py status <job>
   python treatment.py bump <job> --note "what changed"
   python treatment.py frames <job> --shots <shots job>/shots.json [--ids s1,s4] [--for look,camera]
+  python treatment.py frames <job> --dir <folder of the director's own frames> [--titles "Desert road|Fog line"]
 A deadline answer of 'Today' keeps round 2 to the questions that change everything (impact 4+, two at most).
 """
 import argparse
@@ -188,6 +189,32 @@ def bump(job, note):
     print(f"OK: v{t['version']}: {note}")
 
 
+def own_frames(job, folder, titles=None, for_=None):
+    """The director's own frames (stills, mood images, past work): copied in as references with source 'director'."""
+    import shutil
+    tp = tfile(job)
+    t = T.load(tp)
+    have = {r["id"] for r in t.get("references", [])}
+    dst = tp.parent / "frames"
+    dst.mkdir(exist_ok=True)
+    files = sorted(f for f in Path(folder).iterdir() if f.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"))
+    added = 0
+    for i, f in enumerate(files):
+        rid = re.sub(r"[^a-z0-9_-]+", "-", f"own-{f.stem}".lower()).strip("-")
+        if rid in have:
+            continue
+        if f.resolve() != (dst / f.name).resolve():
+            shutil.copy(f, dst / f.name)
+        ref = {"id": rid, "title": (titles[i] if titles and i < len(titles) else f.stem.replace("-", " ").replace("_", " ")),
+               "image": f"frames/{f.name}", "source": "director"}
+        if for_:
+            ref["for"] = for_
+        t.setdefault("references", []).append(ref)
+        added += 1
+    T.save(tp, t)
+    print(f"OK: {added} of the director's frames added → {dst} (give each a title and what to take from it in references[].note)")
+
+
 def frames(job, shots_path, ids=None, for_=None):
     import shutil
     tp = tfile(job)
@@ -252,7 +279,10 @@ def main():
     e.add_argument("--note", required=True)
     f = sub.add_parser("frames")
     f.add_argument("job")
-    f.add_argument("--shots", required=True)
+    src = f.add_mutually_exclusive_group(required=True)
+    src.add_argument("--shots", help="a shot-scout shots.json")
+    src.add_argument("--dir", help="a folder of the director's own frames")
+    f.add_argument("--titles", help="titles for --dir frames, in file order, separated by |")
     f.add_argument("--ids")
     f.add_argument("--for", dest="for_")
     x = ap.parse_args()
@@ -266,7 +296,10 @@ def main():
     elif x.cmd == "status":
         status(x.job)
     elif x.cmd == "frames":
-        frames(x.job, x.shots, x.ids.split(",") if x.ids else None, x.for_.split(",") if x.for_ else None)
+        if x.dir:
+            own_frames(x.job, x.dir, x.titles.split("|") if x.titles else None, x.for_.split(",") if x.for_ else None)
+        else:
+            frames(x.job, x.shots, x.ids.split(",") if x.ids else None, x.for_.split(",") if x.for_ else None)
     else:
         bump(x.job, x.note)
 

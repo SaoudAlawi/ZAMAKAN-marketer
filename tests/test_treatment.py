@@ -355,3 +355,59 @@ def test_intake_mandatories_section_and_arabic_negatives(tmp_path):
     info = json.loads((tmp_path / "job/intake.json").read_text(encoding="utf-8"))
     texts = [m["text"] for m in info["must_haves"]]
     assert len(texts) == 5 and info["deadline"] == "2027-06-02"
+
+
+# ---------- blind-run deck fixes
+def test_deck_after_blind_runs(rawaq):
+    job, t = rawaq
+    t["people"][0]["image"] = "r9-missing"  # a person whose frame isn't there: a designed block, never "frame to come"
+    t["references"].append({"id": "r9-missing", "title": "x", "source": "director", "url": "https://example.com"})
+    (job / "treatment.json").write_text(json.dumps(t, ensure_ascii=False), encoding="utf-8")
+    run(SCRIPTS / "build_treatment.py", job / "treatment.json", "--no-pdf")
+    pptx = next(job.glob("*draft-v2.pptx"))
+    assert pptx.name.isascii()
+    sl = slides_text(pptx)
+    titles = " | ".join(x for x, _, _ in sl)
+    assert "Wardrobe & art direction · Music & sound · Edit & pace" in titles, "short craft sections share a slide"
+    assert "frame to come" not in titles
+    assert sum(1 for x, _, _ in sl if x.count("THE HEAT BREAKS") >= 1) >= 10, "the running head is the treatment's title"
+
+
+def test_arabic_digits_gender_and_rtl_table(tmp_path):
+    t = json.loads((SAMPLES / "khanjar-short-treatment.json").read_text(encoding="utf-8"))
+    t["director_gender"] = "f"
+    t["deliverables"] = [{"label": "الفيلم", "length_s": 900, "format": "16:9", "note": "كاملاً"}]
+    t["sections"].append({"id": "x-unused", "status": "drafted", "text": "x"})
+    frames(tmp_path)
+    (tmp_path / "frames" / "f1.jpg").write_bytes((tmp_path / "frames" / "r1.jpg").read_bytes())
+    t["kind"] = "short"
+    t["sections"] = [s for s in t["sections"] if s["id"] != "x-unused"]
+    (tmp_path / "treatment.json").write_text(json.dumps(t, ensure_ascii=False), encoding="utf-8")
+    run(SCRIPTS / "build_treatment.py", tmp_path / "treatment.json", "--no-pdf")
+    pptx = next(tmp_path.glob("*.pptx"))
+    assert pptx.name.isascii()
+    allt = " ".join(x for x, _, _ in slides_text(pptx))
+    assert "رؤية المخرجة" in allt and "المخرجة:" in allt and "١٥ د" in allt and "15 د" not in allt
+
+
+def test_own_frames_and_milanote_cleanup(tmp_path):
+    from PIL import Image
+    own = tmp_path / "mine"
+    own.mkdir()
+    for n in ("desert-road", "fog-line"):
+        Image.new("RGB", (320, 180), (90, 120, 100)).save(own / f"{n}.jpg")
+    job = tmp_path / "job"
+    run(SCRIPTS / "treatment.py", "new", job, "--kind", "commercial", "--title", "X", "--lang", "en")
+    run(SCRIPTS / "treatment.py", "frames", job, "--dir", own, "--titles", "Desert road|Fog line")
+    t = json.loads((job / "treatment.json").read_text(encoding="utf-8"))
+    assert [r["title"] for r in t["references"]] == ["Desert road", "Fog line"] and all(r["source"] == "director" for r in t["references"])
+    sys.path.insert(0, str(REPO / ".claude/skills/zamakan-core/scripts"))
+    import milanote_plan as M
+    s = json.loads((SAMPLES / "rawaq-cold-brew-treatment.json").read_text(encoding="utf-8"))
+    s["people"][0]["access"] = "pending"
+    next(x for x in s["sections"] if x["id"] == "camera")["questions"] = ["Car rig or tow?"]
+    s["production"]["permits"].append("Muscat Municipality filming permit")
+    plan = M.detect(s)(s, "treatment.json").d
+    tasks = [x["text"] for x in next(c for c in plan["cards"] if c["id"] == "decide")["tasks"]]
+    assert any("Confirm access" in x for x in tasks) and "Car rig or tow?" in tasks
+    assert tasks.count("Permit: Muscat Municipality filming permit") == 1, "the same permit twice is one task"

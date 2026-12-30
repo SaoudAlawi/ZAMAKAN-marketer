@@ -393,7 +393,7 @@ format read from a hand-laid board: section CANVAS, x/y in grid units, columns ~
 `--parent` out by title. Reruns re-sort and refresh only the legend. Checked live on all four boards (8/8, 8/8, 8/8,
 1/1 columns on the canvas) and by eye from Milanote's PNG export.
 
-## 3g. Feature 5: Director's treatment (`zamakan-treatment`), 📝 PLANNED (2026-12-30)
+## 3g. Feature 5: Director's treatment (`zamakan-treatment`), ✅ BUILT v0.1.0 (2026-12-30)
 **Goal:** a director gets a pitch-ready treatment as fast as possible through a short back-and-forth of questions.
 **Decisions with the user (2026-12-30):**
 - Formats first: **commercials**, **short / feature film**, **branded doc / content** (music videos later).
@@ -445,6 +445,26 @@ answer, so each sentence traces back to the director or the brief).
 - **T4** sample commercial brief (fictional client Rawaq) and a sample short-film idea; one blind run each where a
   second agent plays the director answering questions; fix what it finds; docs; plugin version.
 
+**Built (2026-12-30), all four steps.** Scripts: `intake.py`, `treatment.py` (new / next / answer / status / bump /
+frames), `build_treatment.py`, `check_treatment.py`; `milanote_plan.py` reads treatment.json. Samples in
+`samples/treatment/` (Rawaq cold-brew brief + filled treatment, Arabic short idea + filled treatment). 33 tests.
+**Blind runs (2026-12-30):** two agents ran the whole flow on briefs they had never seen, with a hidden "director"
+answer sheet answering only the questions they asked: an English commercial (Sahil Water, Khareef, 45s + cutdowns) and
+an Arabic branded documentary (falaj, a bank's 50th). Both finished end to end. Fixed from their reports:
+check severity (gaps and open must-haves warn on drafts, block finals); questions (Arabic option labels, round 1 fills
+its screen, drafted sections still get confirming questions, --skip / --brief answers never return, "draft first"
+after round 1, must-haves sent with each screen to filter options, new frames / end line / season / languages /
+archive questions, docs ask access and consent early); intake (bullets under a Mandatories heading, Arabic and English
+negatives and language lines, the treatment's due date told apart from the film's delivery date); checks (brief lines
+missing from the must-haves, children without guardian consent, pending access, weather without a contingency, open
+questions a final would drop, suggested versions); deck (running head + section titles, continuation slides titled,
+short craft sections share a slide, readable right-to-left versions table, designed blocks for missing frames, 2×2
+references, draft tag off the picture, Arabic-Indic digits, «المخرجة» for a woman director, budget in words, ASCII file
+names); director's own frames (`frames --dir`); Milanote (access, open questions, permits once).
+**Known limits:** negative must-haves ("no bank staff interviews") and counts ("the bottle twice") are not checked
+against the text: the brief checklist slide shows them for a person to judge; the real AskUserQuestion conversation
+with a director is untested (the blind runs simulated it); music videos not built yet.
+
 ## 4. Build steps & test gates (Feature 1)
 
 | # | Step | Test gate | Status |
@@ -490,6 +510,8 @@ The no-skill baseline did several generic things worth building into the skill:
 5. Sample on-brand renders → belongs to a future *social post designer* sub-skill.
 
 ## 6. Progress log
+
+- 2026-12-30: Feature 5 built (§3g): director's treatment skill, 4 steps, 2 blind runs (EN commercial, AR branded doc) and their fixes; plugin 1.12.0; 353 tests pass.
 
 - 2026-12-30: Feature 5 planned (§3g): director's treatment with a question back-and-forth; commercials, short/feature, branded doc; drafts in the director's voice; deck PDF+PPTX + Milanote.
 

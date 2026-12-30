@@ -46,5 +46,5 @@ scout) was built 2026-10-18; next for it: a Vimeo developer key (direct search) 
 Feature 2 (reference scout) iteration 3 is built (+ `social.py` for TikTok/Instagram/Vimeo, public first, the user's login only on their computer); its benchmark was stopped early to save tokens (scorecard:
 https://claude.ai/artifact/Gmjx7ao4bA2inZKD9CKsDT; `evals/scorecard/`). Benchmark runs cost ~200k tokens each: never
 launch them without the user's go-ahead on cost. Open issues: `evals/scorecard/iteration-3-agent-feedback.md`.
-Milanote boards (PLAN §3f) built and tested live 2026-11-28. Feature 1 (design system) is still paused. Ask the user which to do next. Shared library = client-neutral; client notes
+Milanote boards (PLAN §3f) built and tested live 2026-11-28. Feature 5 (director's treatment, PLAN §3g) built 2026-12-30; next for it: a live run with a real director, music videos. Feature 1 (design system) is still paused. Ask the user which to do next. Shared library = client-neutral; client notes
 stay in git-ignored `clients/<slug>/library/`. Outputs are built by `build_outputs.py` and must pass `check_outputs.py`.

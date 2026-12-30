@@ -22,7 +22,9 @@ Scripts live in `scripts/` next to this file (`$TREAT`). Files go in the user's 
 ```bash
 python3 $TREAT/scripts/intake.py <files…> --out $JOB      # → brief.txt, intake.json (kind, lengths, formats, due date, must-haves)
 ```
-Read `brief.txt` in full (it's short). The must-haves are candidates: keep the real ones, merge split lines, drop noise.
+Read `brief.txt` in full (it's short). The must-haves are candidates: keep the real ones, merge split lines, drop noise
+(keep a line you drop as `not_applicable` with a note, so the check knows you saw it). `deadline` is the treatment's due
+date only when the brief says so; a film delivery date goes to `delivery_date` and the deadline question still gets asked.
 
 **2. Start the treatment** once the kind is clear (if it isn't, round 1 asks it first):
 ```bash
@@ -33,12 +35,18 @@ python3 $TREAT/scripts/treatment.py new $JOB --kind commercial|short|feature|bra
 ```bash
 python3 $TREAT/scripts/treatment.py next $JOB             # JSON: the questions worth asking now, best first
 ```
-Ask them in **one** AskUserQuestion call. Questions with `options` use them as given; questions with `suggest` need
-2-3 options you write from the brief and earlier answers (recommendation first, label ≤5 words, one-line
-description). The director can always type their own answer. Record every answer, word for word:
+Ask them in **one** AskUserQuestion call. Questions with `options` use them as given (Arabic labels come ready for
+Arabic decks); questions with `suggest` need 2-3 options you write from the brief and earlier answers (recommendation
+first, label ≤5 words, one-line description). **Drop any option that would break a must-have** (`next` lists them):
+no "end frame only" when the product must be seen twice. If the brief already answers a question, don't show it:
+record it with `--brief`. The director can always type their own answer. Record every answer, word for word:
 ```bash
-python3 $TREAT/scripts/treatment.py answer $JOB --q <id> --text "<their answer>"     # --q free for things they volunteer
+python3 $TREAT/scripts/treatment.py answer $JOB --q <id> --text "<their answer>"
+python3 $TREAT/scripts/treatment.py answer $JOB --q free --text "<something they volunteered>" --section look,camera
+python3 $TREAT/scripts/treatment.py answer $JOB --q <id> --brief "<the brief's line>"   # never asked
+python3 $TREAT/scripts/treatment.py answer $JOB --q <id> --skip                         # asked, no answer: don't ask again
 ```
+After round 1 `next` answers `draft_first`: write the draft before asking more.
 
 **4. Draft v1 now: don't wait for perfect.** Fill `treatment.json` (schema `schemas/treatment.schema.json`; a worked
 example: `references/example-commercial.json`) from the brief and the answers:
@@ -52,9 +60,13 @@ example: `references/example-commercial.json`) from the brief and the answers:
 - People, places and beats carry their own `status` too.
 - Follow `references/writing.md` for voice and length.
 
-**Frames.** A treatment is image-led. Ask once whether they have their own frames (put them in `$JOB/frames/`, add
-them to `references` with `source: director`). Otherwise run the shot scout for the look (subject/mood mode, 6-9
-verified frames), then pull them in with their credits:
+- For an Arabic deck, set `director_gender` (`f` gives «كلمة المخرجة», «المخرجة:»); ask in passing if you can't tell.
+
+**Frames.** A treatment is image-led; round 1 asks whether they have their own (`frames`). Theirs:
+```bash
+python3 $TREAT/scripts/treatment.py frames $JOB --dir <their folder> [--titles "Desert road|Fog line"]
+```
+Otherwise run the shot scout for the look (subject/mood mode, 6-9 verified frames), then pull them in with credits:
 ```bash
 python3 $TREAT/scripts/treatment.py frames $JOB --shots <shot job>/shots.json [--ids s1,s4] [--for look,camera]
 ```
@@ -67,21 +79,26 @@ python3 $TREAT/scripts/check_treatment.py $JOB/treatment.json
 python3 $TREAT/scripts/build_treatment.py $JOB/treatment.json [--design <director's design system>]   # draft deck: PPTX + PDF
 python3 $TREAT/scripts/check_treatment.py $JOB/treatment.json --deck $JOB/<deck>.pdf
 ```
-Fix every ERROR. Judge each warning (a cultural flag can be fine when the treatment says "no bars"). Look at the PDF
-pages yourself before sending: nothing cramped, empty or repeated. Send the PDF, then in 3-4 lines say what is
-drafted, what is only suggested, and what is still open.
+Fix every ERROR (on a draft, gaps, open must-haves and suggestions are warnings: they show on the deck; with
+`--final` they become errors). Judge each warning (a cultural flag can be fine when the treatment says "no bars").
+Look at the PDF pages yourself before sending: nothing cramped, empty or repeated. Send the PDF, then in 3-4 lines
+say what is drafted, what is only suggested, and what is still open.
 
-**6. Round 2+: only what moves the treatment.** `treatment.py next` again (it skips what's answered or closed).
-Update only the affected sections, keep the rest untouched, then `treatment.py bump $JOB --note "<what changed>"` and
-rebuild. Deadline **Today**: at most one short round (the script keeps it to the two biggest questions). Stop
-asking when the director says it's enough.
+**6. Round 2+: only what moves the treatment.** `treatment.py next` again: open sections first, then confirming what
+you drafted; it never repeats an answered, skipped or brief-answered question. Keep going, one screen at a time, until
+no question of impact 3+ is left for a required section, or the director says it's enough. Deadline **Today**: one
+short round (the script keeps it to the two biggest questions). Update only the affected sections, then
+`treatment.py bump $JOB --note "<what changed>"` (bump when the content changes, not for approvals) and rebuild.
+Season matters: when the look depends on weather or light (fog, rain, sunset, the Khareef), ask when they shoot and
+put the weather risk and a contingency day in production.
 
 **7. Final.**
 ```bash
 python3 $TREAT/scripts/check_treatment.py $JOB/treatment.json --final
 python3 $TREAT/scripts/build_treatment.py $JOB/treatment.json --final [--design …]   # refuses while gaps, suggestions or open must-haves remain
 ```
-The final deck drops draft tags and the brief checklist. Then offer the Milanote pre-production board in one line.
+The final deck drops draft tags and the brief checklist. File names are ASCII (Arabic titles stay on the slides).
+Then offer the Milanote pre-production board in one line.
 
 ## Rules
 - **Their voice, their facts.** The note and statement are first person. Nothing about the director's life, past
