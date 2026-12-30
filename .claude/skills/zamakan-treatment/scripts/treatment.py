@@ -8,6 +8,8 @@
   answer  record what the director said (answers.json): every sentence in the treatment must trace back to one
   status  which sections are gaps, suggestions, drafts, the director's words, approved
   bump    new version with a one-line changelog (after a round of changes)
+  frames  bring the shot scout's verified frames into the treatment: copies each thumbnail into frames/, adds it to
+          references with title, director/DOP, year, link and why it's there; fills the palette if it's empty
 
 Usage:
   python treatment.py new <job> --kind commercial|short|feature|branded-doc --title "…" [--lang en|ar]
@@ -15,10 +17,12 @@ Usage:
   python treatment.py answer <job> --q <question id or 'free'> --text "what they said" [--question "…"]
   python treatment.py status <job>
   python treatment.py bump <job> --note "what changed"
+  python treatment.py frames <job> --shots <shots job>/shots.json [--ids s1,s4] [--for look,camera]
 A deadline answer of 'Today' keeps round 2 to the questions that change everything (impact 4+, two at most).
 """
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -71,6 +75,7 @@ def new(job, kind, title, lang):
     tp = tfile(job)
     if tp.exists():
         sys.exit(f"{tp} already exists: edit it, or remove it to start over")
+    tp.parent.mkdir(parents=True, exist_ok=True)
     intake = T.load(tp.with_name("intake.json")) if tp.with_name("intake.json").exists() else {}
     t = {"schema": "zamakan-treatment/1", "kind": kind, "lang": lang or intake.get("lang_guess", "en"), "title": title, "version": 1,
          "changelog": [{"version": 1, "date": T.now()[:10], "note": "first draft"}],
@@ -151,6 +156,42 @@ def bump(job, note):
     print(f"OK: v{t['version']}: {note}")
 
 
+def frames(job, shots_path, ids=None, for_=None):
+    import shutil
+    tp = tfile(job)
+    t = T.load(tp)
+    sp = Path(shots_path)
+    run = T.load(sp)
+    shots = [s for s in run["shots"] if s.get("status") != "rejected" and (not ids or s["id"] in ids)]
+    have = {r["id"] for r in t.get("references", [])}
+    dst = tp.parent / "frames"
+    dst.mkdir(exist_ok=True)
+    added = 0
+    for s in shots:
+        rid = re.sub(r"[^a-z0-9_-]", "-", f"shot-{s['id']}".lower())
+        if rid in have:
+            continue
+        local = (s.get("thumbnail") or {}).get("local")
+        img = None
+        if local and (sp.parent / local).exists():
+            img = f"frames/{rid}{Path(local).suffix or '.jpg'}"
+            shutil.copy(sp.parent / local, tp.parent / img)
+        cr = s.get("credits") or {}
+        maker = ", ".join(cr.get("director", [])[:1] + [f"DOP {d}" for d in cr.get("dop", [])[:1]]) or s.get("maker")
+        url = next((u["url"] for u in s.get("urls", []) if u.get("kind") == "video"), (s.get("urls") or [{}])[0].get("url"))
+        ref = {"id": rid, "title": s["title"], "source": f"{sp.name} {s['id']}"}
+        for k, v in (("maker", maker), ("year", s.get("year")), ("image", img), ("url", url), ("note", s.get("why") or s.get("shot_note")),
+                     ("credit", "© " + (maker or s["title"])), ("for", for_)):
+            if v:
+                ref[k] = v
+        t.setdefault("references", []).append(ref)
+        added += 1
+    if not t.get("palette") and (run.get("look") or {}).get("palette"):
+        t["palette"] = [h.upper() for h in run["look"]["palette"][:6]]
+    T.save(tp, t)
+    print(f"OK: {added} frames added from {sp.name} → {dst}" + (" · palette from the shot board" if t.get("palette") else ""))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -173,6 +214,11 @@ def main():
     e = sub.add_parser("bump")
     e.add_argument("job")
     e.add_argument("--note", required=True)
+    f = sub.add_parser("frames")
+    f.add_argument("job")
+    f.add_argument("--shots", required=True)
+    f.add_argument("--ids")
+    f.add_argument("--for", dest="for_")
     x = ap.parse_args()
     if x.cmd == "new":
         new(x.job, x.kind, x.title, x.lang)
@@ -182,6 +228,8 @@ def main():
         answer(x.job, x.q, x.text, x.question)
     elif x.cmd == "status":
         status(x.job)
+    elif x.cmd == "frames":
+        frames(x.job, x.shots, x.ids.split(",") if x.ids else None, x.for_.split(",") if x.for_ else None)
     else:
         bump(x.job, x.note)
 

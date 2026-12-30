@@ -245,3 +245,55 @@ def test_pdf_has_nothing_running_off_the_slides(rawaq):
     run(SCRIPTS / "build_treatment.py", job / "treatment.json")
     pdf = next(job.glob("*draft-v2.pdf"))
     assert CT.deck_issues(pdf) == []
+
+
+# ---------- T3: shot-scout frames, Milanote board, skill wiring
+def test_frames_from_the_shot_scout(tmp_path):
+    from PIL import Image
+    shots_job = tmp_path / "shots"
+    (shots_job / "thumbs").mkdir(parents=True)
+    Image.new("RGB", (320, 180), (200, 120, 40)).save(shots_job / "thumbs" / "a.jpg")
+    run_ = {"run": {"id": "x"}, "look": {"palette": ["#c45113", "#602714"]}, "shots": [
+        {"id": "s1", "title": "Moonlight", "year": 2016, "status": "verified", "why": "Skin glows in hard sun.",
+         "credits": {"director": ["Barry Jenkins"], "dop": ["James Laxton"]}, "thumbnail": {"local": "thumbs/a.jpg"},
+         "urls": [{"url": "https://vimeo.com/1", "kind": "video"}]},
+        {"id": "s2", "title": "Gone", "status": "rejected", "urls": [{"url": "https://x.example", "kind": "video"}]}]}
+    (shots_job / "shots.json").write_text(json.dumps(run_), encoding="utf-8")
+    job = tmp_path / "job"
+    run(SCRIPTS / "treatment.py", "new", job, "--kind", "commercial", "--title", "X", "--lang", "en")
+    run(SCRIPTS / "treatment.py", "frames", job, "--shots", shots_job / "shots.json", "--for", "look")
+    t = json.loads((job / "treatment.json").read_text(encoding="utf-8"))
+    assert len(t["references"]) == 1, "rejected shots never come in"
+    r = t["references"][0]
+    assert r["maker"] == "Barry Jenkins, DOP James Laxton" and r["url"] == "https://vimeo.com/1" and r["for"] == ["look"]
+    assert (job / r["image"]).exists() and t["palette"] == ["#C45113", "#602714"]
+    jsonschema.validate(t, SCHEMA)
+    run(SCRIPTS / "treatment.py", "frames", job, "--shots", shots_job / "shots.json")
+    assert len(json.loads((job / "treatment.json").read_text(encoding="utf-8"))["references"]) == 1, "no duplicates on rerun"
+
+
+def test_milanote_board_for_a_treatment():
+    sys.path.insert(0, str(REPO / ".claude/skills/zamakan-core/scripts"))
+    import milanote_plan as M
+    t = json.loads((SAMPLES / "rawaq-cold-brew-treatment.json").read_text(encoding="utf-8"))
+    plan = M.detect(t)(t, "treatment.json").d
+    assert not M.check(plan) and plan["kind"] == "treatment"
+    cols = [c["id"] for c in plan["columns"]]
+    assert cols[:2] == ["idea", "film"] and "versions" in cols and cols[-1] == "decide"
+    versions = next(c for c in plan["cards"] if c["id"] == "versions")
+    assert versions["type"] == "todo" and len(versions["tasks"]) == len(t["deliverables"])
+    decide = next(c for c in plan["cards"] if c["id"] == "decide")
+    assert any("Wardrobe" in x["text"] for x in decide["tasks"]) and any("Permit" in x["text"] for x in decide["tasks"])
+    assert sum(1 for c in plan["cards"] if c["id"].startswith("beat:")) == len(t["beats"])
+    ar = json.loads((SAMPLES / "khanjar-short-treatment.json").read_text(encoding="utf-8"))
+    p2 = M.detect(ar)(ar, "treatment.json").d
+    assert p2["columns"][0]["title"] == "الفكرة في سطر" and p2["columns"][-1]["title"] == "ما زال للقرار"
+
+
+def test_skill_is_wired():
+    md = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+    assert md.startswith("---\nname: zamakan-treatment") and "version: 0.1.0" in md
+    for script in ("intake.py", "treatment.py", "check_treatment.py", "build_treatment.py", "milanote_plan.py"):
+        assert script in md
+    jsonschema.validate(json.loads((SKILL / "references/example-commercial.json").read_text(encoding="utf-8")), SCHEMA)
+    assert (REPO / "plugins/zamakan/skills/zamakan-treatment/SKILL.md").exists(), "ships with the plugin"

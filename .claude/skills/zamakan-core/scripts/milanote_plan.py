@@ -48,7 +48,9 @@ L = {"en": {"brief": "Brief & recommendation", "patterns": "Patterns & white spa
                     "story": ["blue: the writer's own words, unchanged", "yellow: our questions (never story)",
                               "orange: what the story doesn't say yet"],
                     "breakdown": ["yellow: day scenes", "deep blue: night", "orange: dawn or dusk"],
-                    "shoots": ["orange: waiting on access", "red: refused", "green: confirmed"]}},
+                    "shoots": ["orange: waiting on access", "red: refused", "green: confirmed"],
+                    "treatment": ["green: the idea and the director's note", "purple: the film, beat by beat", "pink and brown: casting, locations",
+                                  "blue: versions to deliver (tick them off)", "orange: still to decide"]}},
      "ar": {"brief": "الموجز والتوصية", "patterns": "الأنماط والفراغات", "sparks": "شرارات من بعيد", "kickoff": "قبل الانطلاق",
             "more": "مراجع أخرى", "look": "المظهر", "people": "من نكلّف", "production": "الإنتاج", "prep": "التحضير",
             "story": "القصة", "chars": "الشخصيات", "places": "الأماكن", "questions": "أسئلة مفتوحة", "scenes": "المشاهد",
@@ -63,7 +65,9 @@ L = {"en": {"brief": "Brief & recommendation", "patterns": "Patterns & white spa
                     "shots": ["بني: المظهر", "سماوي: أسلوب لكل عمود", "وردي: من نكلّف", "برتقالي: التحضير"],
                     "story": ["أزرق: كلمات الكاتب كما هي", "أصفر: أسئلتنا (وليست قصة)", "برتقالي: ما لا تقوله القصة بعد"],
                     "breakdown": ["أصفر: مشاهد النهار", "أزرق داكن: الليل", "برتقالي: الفجر أو الغروب"],
-                    "shoots": ["برتقالي: بانتظار الموافقة", "أحمر: مرفوض", "أخضر: مؤكد"]}}}
+                    "shoots": ["برتقالي: بانتظار الموافقة", "أحمر: مرفوض", "أخضر: مؤكد"],
+                    "treatment": ["أخضر: الفكرة وكلمة المخرج", "بنفسجي: الفيلم لحظة بلحظة", "وردي وبني: الممثلون والأماكن",
+                                  "أزرق: النسخ المطلوبة (علّم ما انتهى)", "برتقالي: ما زال للقرار"]}}}
 
 
 class Plan:
@@ -386,7 +390,98 @@ def task_with_date(it):
     return task
 
 
+# ---------- director's treatment
+def from_treatment(t, src):
+    """A pre-production board from a treatment: the idea, the film, look, people, places, craft, versions to deliver,
+    production, and everything still to decide. Section titles come from the treatment skill, in the deck's language."""
+    lang = t.get("lang", "en")
+    ar = lang == "ar"
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "zamakan-treatment" / "scripts"))
+        import _t as TT
+        defs = {d["id"]: d for d in TT.sections(t["kind"])}
+    except Exception:  # noqa: BLE001 - the plugin may ship without the treatment skill
+        defs = {}
+    name = lambda sid, fallback: (defs.get(sid, {}).get("title_ar" if ar else "title") or fallback)  # noqa: E731
+    secs = {s["id"]: s for s in t["sections"]}
+    body = lambda s: lines(s.get("text", ""), "\n".join(f"• {b}" for b in s.get("bullets", [])))  # noqa: E731
+    p = Plan("treatment", t.get("title_ar") if ar and t.get("title_ar") else t["title"], src, lang)
+    todo = []
+    c = p.column("idea", name("idea", "The idea") if "idea" in secs else name("logline", "Logline"), "green")
+    for sid in ("idea", "logline", "note", "statement"):
+        s = secs.get(sid)
+        if s and s["status"] != "gap" and body(s):
+            p.note(f"sec:{sid}", c, lines(name(sid, sid), body(s)), "green")
+    film = next((secs[x] for x in ("film", "structure", "synopsis") if x in secs and secs[x]["status"] != "gap"), None)
+    if t.get("beats") or film:
+        c = p.column("film", name(film["id"], "The film") if film else name("film", "The film"), "purple")
+        if film and body(film):
+            p.note(f"sec:{film['id']}", c, body(film))
+        for b in t.get("beats", []):
+            tc = f"{int(b['t_in']) // 60:02d}:{int(b['t_in']) % 60:02d}–{int(b['t_out']) // 60:02d}:{int(b['t_out']) % 60:02d}" if "t_in" in b and "t_out" in b else (b.get("title") or b["id"])
+            p.note(f"beat:{b['id']}", c, lines(tc, b.get("picture") or b.get("text"), b.get("sound") and f"♪ {b['sound']}"),
+                   "yellow" if b.get("status") == "suggested" else None)
+    look = secs.get("look")
+    if look or t.get("references"):
+        c = p.column("look", name("look", "Look & tone"), "brown")
+        if look and body(look):
+            p.note("sec:look", c, lines(body(look), t.get("palette") and " ".join(t["palette"])), "brown")
+        for r in t.get("references", []):
+            head = " · ".join(str(x) for x in (r.get("title"), r.get("maker"), r.get("year")) if x)
+            if r.get("url"):
+                p.link(f"ref:{r['id']}:link", c, r["url"])
+            p.note(f"ref:{r['id']}:note", c, lines(head, r.get("note")))
+            if r.get("image") and not str(r["image"]).startswith("http"):
+                p.manual(f"Frame {r['id']} ({head}): drag it in from the job folder", r["image"])
+    people = t.get("people", [])
+    if people:
+        sid = next((x for x in ("casting", "characters", "subjects") if x in secs), "casting")
+        c = p.column("people", name(sid, "Casting"), "pink")
+        for pe in people:
+            p.note(f"person:{pe['name']}", c, lines(pe["name"], pe.get("role"), pe.get("description"), pe.get("casting"),
+                                                    pe.get("access") not in (None, "n/a") and f"access: {pe['access']}"),
+                   "yellow" if pe.get("status") == "suggested" else None)
+    places = t.get("places", [])
+    if places:
+        sid = next((x for x in ("locations", "world") if x in secs), "locations")
+        c = p.column("places", name(sid, "Locations"), "brown")
+        for pl in places:
+            p.note(f"place:{pl['name']}", c, lines(pl["name"], pl.get("where"), pl.get("description"), pl.get("permit") and f"Permit: {pl['permit']}"),
+                   "yellow" if pl.get("status") == "suggested" else None)
+            if pl.get("permit"):
+                todo.append(f"{'تصريح' if ar else 'Permit'}: {pl['name']} · {pl['permit']}")
+    craft = [x for x in ("camera", "wardrobe_art", "music_sound", "sound", "edit", "approach", "brand_moments", "ethics") if x in secs and secs[x]["status"] != "gap" and body(secs[x])]
+    if craft:
+        c = p.column("craft", " · ".join(name(x, x) for x in craft[:3]) + (" …" if len(craft) > 3 else ""), "cyan")
+        for x in craft:
+            p.note(f"sec:{x}", c, lines(name(x, x), body(secs[x])), "yellow" if secs[x]["status"] == "suggested" else None)
+    if t.get("deliverables"):
+        c = p.column("versions", name("versions", "Versions") if "versions" in secs else name("deliverables", "Deliverables"), "blue")
+        p.todo("versions", c, name("versions", "Versions") if "versions" in secs else name("deliverables", "Deliverables"),
+               [" · ".join(str(x) for x in (d["label"], d.get("length_s") and f"{d['length_s']:g}s", d.get("format"), d.get("note")) if x) for d in t["deliverables"]], "blue")
+    prod = t.get("production") or {}
+    if prod:
+        c = p.column("production", name("production", "Production"), "grey")
+        p.note("production", c, lines(
+            prod.get("shoot_days") is not None and f"{'أيام التصوير' if ar else 'Shoot days'}: {prod['shoot_days']:g}",
+            prod.get("budget_level") and ("$" * prod["budget_level"]), prod.get("crew") and f"{'الفريق' if ar else 'Crew'}: {prod['crew']}",
+            prod.get("schedule"), bullets("الأدوات" if ar else "Kit", prod.get("kit")), bullets("المخاطر" if ar else "Risks", prod.get("risks"))))
+        todo += [f"{'تصريح' if ar else 'Permit'}: {x}" for x in prod.get("permits", [])]
+    for s in t["sections"]:
+        if s["status"] == "gap":
+            todo += s.get("questions") or [f"{name(s['id'], s['id'])}: {'ما زال للقرار' if ar else 'to decide'}"]
+        elif s["status"] == "suggested":
+            todo.append(f"{name(s['id'], s['id'])}: {'تأكيد المقترح' if ar else 'keep or change the suggestion'}")
+    todo += [f"{m['id']}: {m['text']}" for m in t.get("must_haves", []) if m["status"] == "open"]
+    if todo:
+        c = p.column("decide", "ما زال للقرار" if ar else "Still to decide", "orange")
+        p.todo("decide", c, "ما زال للقرار" if ar else "Still to decide", list(dict.fromkeys(todo)), "orange")
+    return legend(p)
+
+
 def detect(d):
+    if str(d.get("schema", "")).startswith("zamakan-treatment/"):
+        return from_treatment
     if "references" in d and "run" in d:
         return from_references
     if "shots" in d and "run" in d:
@@ -397,7 +492,7 @@ def detect(d):
         return from_script
     if isinstance(d.get("items"), list) and all("access" in i for i in d["items"]):
         return from_shoot_plan
-    raise SystemExit("Not a file I know: references.json, shots.json, story_map.json, script.json or a shoot plan.json")
+    raise SystemExit("Not a file I know: references.json, shots.json, story_map.json, script.json, treatment.json or a shoot plan.json")
 
 
 def check(plan):
