@@ -89,7 +89,7 @@ def test_rounds(tmp_path):
     nxt = lambda: json.loads(run(SCRIPTS / "treatment.py", "next", tmp_path))  # noqa: E731
     r1 = nxt()
     assert r1["round"] == 1 and len(r1["questions"]) <= 4
-    assert [q["id"] for q in r1["questions"]][:2] == ["angle", "feel"]
+    assert [q["id"] for q in r1["questions"]][:3] == ["tell_it", "angle", "feel"], "the director tells the film first"
     assert all(q.get("options") or q.get("suggest") for q in r1["questions"])
     assert len(r1["questions"]) == 4, "round 1 fills its screen with the biggest round-2 questions"
     assert "must_haves" in r1, "options get checked against the brief's must-haves"
@@ -189,19 +189,23 @@ def test_draft_deck(rawaq):
     out = run(SCRIPTS / "build_treatment.py", job / "treatment.json", "--no-pdf")
     pptx = next(job.glob("*draft-v2.pptx"))
     sl = slides_text(pptx)
-    assert "slides" in out and len(sl) >= 14
+    assert "pages" in out and len(sl) >= 14
     allt = " ".join(x for x, _, _ in sl)
-    assert "The heat breaks" in allt and "Draft v2" in allt and "suggested" in allt and "Brief checklist" in allt
-    assert "00:05–00:12" in allt, "timed beats"
+    assert "The heat breaks" in allt and "DRAFT 2" in allt and "SUGGESTED" in allt.upper()
+    assert "Brief checklist" not in allt and "Still to decide" not in allt, "draft machinery stays out of the deck"
+    assert "00:05 – 00:12" in allt, "timed moments"
+    assert "We open on a bleached afternoon" in allt, "the film is told as prose"
     assert any("a01" in n for _, n, _ in sl), "speaker notes trace the words to the answers"
     pics = sum(1 for _, _, s in sl for sh in s.shapes if sh.shape_type == 13)
-    assert pics >= 6, "image-led: frames on cover, idea, look, camera, beats, references"
+    assert pics >= len(sl) - 4, "image-led: frames (or details of them) on nearly every page"
+    notes = next(job.glob("*draft-v2-notes.md")).read_text(encoding="utf-8")
+    assert "## Suggested" in notes and "## The brief" in notes and "The grandfather" in notes
 
 
 def test_final_refuses_then_draws_clean(rawaq):
     job, t = rawaq
     r = subprocess.run([sys.executable, SCRIPTS / "build_treatment.py", job / "treatment.json", "--final", "--no-pdf"], capture_output=True, text=True)
-    assert r.returncode == 1 and "wardrobe_art" in r.stdout and "Grandfather" in r.stdout
+    assert r.returncode == 1 and "wardrobe_art" in r.stdout and "grandfather" in r.stdout.lower()
     for s in t["sections"]:
         if s["status"] == "suggested":
             s["status"] = "approved"
@@ -210,7 +214,8 @@ def test_final_refuses_then_draws_clean(rawaq):
     (job / "treatment.json").write_text(json.dumps(t, ensure_ascii=False), encoding="utf-8")
     run(SCRIPTS / "build_treatment.py", job / "treatment.json", "--final", "--no-pdf")
     allt = " ".join(x for x, _, _ in slides_text(next(job.glob("*-treatment.pptx"))))
-    assert "Draft" not in allt and "Brief checklist" not in allt and "suggested" not in allt
+    assert "Draft" not in allt and "DRAFT" not in allt and "suggested" not in allt.lower()
+    assert not list(job.glob("*-treatment-notes.md")), "no draft notes for a final"
 
 
 def test_gap_shows_what_to_decide(rawaq):
@@ -219,7 +224,8 @@ def test_gap_shows_what_to_decide(rawaq):
     (job / "treatment.json").write_text(json.dumps(t, ensure_ascii=False), encoding="utf-8")
     run(SCRIPTS / "build_treatment.py", job / "treatment.json", "--no-pdf")
     allt = " ".join(x for x, _, _ in slides_text(next(job.glob("*draft-v2.pptx"))))
-    assert "Still to decide" in allt and "Handheld or locked?" in allt
+    assert "Still to come" in allt and "Handheld or locked?" in allt
+    assert "Handheld or locked?" in next(job.glob("*draft-v2-notes.md")).read_text(encoding="utf-8")
 
 
 def test_arabic_deck_is_right_to_left(tmp_path):
@@ -228,7 +234,7 @@ def test_arabic_deck_is_right_to_left(tmp_path):
     (tmp_path / "treatment.json").write_text(json.dumps(t, ensure_ascii=False), encoding="utf-8")
     run(SCRIPTS / "build_treatment.py", tmp_path / "treatment.json", "--no-pdf")
     sl = slides_text(next(tmp_path.glob("*.pptx")))
-    assert "الليلة الأخيرة" in sl[0][0] and "ما زال للقرار" in " ".join(x for x, _, _ in sl)
+    assert "الليلة الأخيرة" in sl[0][0] and "ما زال قيد العمل" in " ".join(x for x, _, _ in sl)
     xml = "".join(sh._element.xml for _, _, s in sl[:4] for sh in s.shapes if sh.has_text_frame)
     assert 'rtl="1"' in xml and 'algn="r"' in xml and "a:cs" in xml and "IBM Plex Sans Arabic" in xml
 
@@ -321,8 +327,8 @@ def test_milanote_board_for_a_treatment():
 
 def test_skill_is_wired():
     md = (SKILL / "SKILL.md").read_text(encoding="utf-8")
-    assert md.startswith("---\nname: zamakan-treatment") and "version: 0.1.0" in md
-    for script in ("intake.py", "treatment.py", "check_treatment.py", "build_treatment.py", "milanote_plan.py"):
+    assert md.startswith("---\nname: zamakan-treatment") and "version: 0.2.0" in md
+    for script in ("intake.py", "treatment.py", "check_treatment.py", "build_treatment.py", "milanote_plan.py", "slop.py"):
         assert script in md
     jsonschema.validate(json.loads((SKILL / "references/example-commercial.json").read_text(encoding="utf-8")), SCHEMA)
     assert (REPO / "plugins/zamakan/skills/zamakan-treatment/SKILL.md").exists(), "ships with the plugin"
@@ -368,9 +374,8 @@ def test_deck_after_blind_runs(rawaq):
     assert pptx.name.isascii()
     sl = slides_text(pptx)
     titles = " | ".join(x for x, _, _ in sl)
-    assert "Wardrobe & art direction · Music & sound · Edit & pace" in titles, "short craft sections share a slide"
-    assert "frame to come" not in titles
-    assert sum(1 for x, _, _ in sl if x.count("THE HEAT BREAKS") >= 1) >= 10, "the running head is the treatment's title"
+    assert "frame to come" not in titles and "CREDITS" not in titles.split("|")[0]
+    assert "A FINAL WORD" in titles and "I'd love to make it with you" in titles, "the deck closes with the director's own word"
 
 
 def test_arabic_digits_gender_and_rtl_table(tmp_path):
@@ -387,7 +392,7 @@ def test_arabic_digits_gender_and_rtl_table(tmp_path):
     pptx = next(tmp_path.glob("*.pptx"))
     assert pptx.name.isascii()
     allt = " ".join(x for x, _, _ in slides_text(pptx))
-    assert "رؤية المخرجة" in allt and "المخرجة:" in allt and "١٥ د" in allt and "15 د" not in allt
+    assert "رؤية المخرجة" in allt and "١٥ د" in allt and "15 د" not in allt
 
 
 def test_own_frames_and_milanote_cleanup(tmp_path):
@@ -411,3 +416,67 @@ def test_own_frames_and_milanote_cleanup(tmp_path):
     tasks = [x["text"] for x in next(c for c in plan["cards"] if c["id"] == "decide")["tasks"]]
     assert any("Confirm access" in x for x in tasks) and "Car rig or tow?" in tasks
     assert tasks.count("Permit: Muscat Municipality filming permit") == 1, "the same permit twice is one task"
+
+
+# ---------- v0.2: real-treatment writing and layout
+import slop as SL  # noqa: E402
+
+NAVA = ("The film opens as we arrive on an empty chair in an interview style set up. The visual glitches showing the "
+        "rawness of the old tape style. In the glitches we reveal Em, then it glitches as we reveal Ed. We cut between two "
+        "interviews with Ed and Em straight to camera. We ask questions about love, lust, adultery, passion, pain.")
+
+
+def test_slop_passes_a_real_treatment_and_catches_template_copy():
+    assert SL.find(NAVA) == [], "a real director's treatment (Emil Nava, River) reads clean"
+    found = " | ".join(h for h, _ in SL.find("Low gold sun, warm skin, deep blue shadows. This is not just a coffee, it's a "
+                                            "celebration of togetherness. A truly immersive, cinematic journey — warm · quiet · proud."))
+    for habit in ("stock word", "not just X but Y", "a celebration of", "em dash", "three words with dots", "a list of phrases"):
+        assert habit in found, habit
+    assert SL.find("ليس مجرد قهوة بل رحلة", "ar"), "Arabic stock phrases too"
+    t = json.loads((SAMPLES / "rawaq-cold-brew-treatment.json").read_text(encoding="utf-8"))
+    assert SL.treatment_findings(t) == {}, "the sample is written the way the guide asks"
+
+
+def test_check_flags_writing_and_thin_frames(rawaq):
+    job, t = rawaq
+    t["sections"][0]["text"] = "A seamless, immersive journey."
+    errs, warns = CT.check(t, None, job)
+    assert any(w.startswith("writing, idea") for w in warns) and any("only 3 frames" in w for w in warns)
+
+
+def test_split_pages_keep_words_off_the_frame(tmp_path):
+    """Right to left too: the text column sits on the other half from the picture, never over it."""
+    for name in ("khanjar-short-treatment.json", "rawaq-cold-brew-treatment.json"):
+        job = tmp_path / name
+        job.mkdir()
+        t = json.loads((SAMPLES / name).read_text(encoding="utf-8"))
+        frames(job)
+        if name.startswith("khanjar"):
+            for i, f in enumerate(("f1", "f2")):
+                (job / "frames" / f"{'r2' if i == 0 else 'r1'}.jpg").exists()
+        (job / "treatment.json").write_text(json.dumps(t, ensure_ascii=False), encoding="utf-8")
+        run(SCRIPTS / "build_treatment.py", job / "treatment.json", "--no-pdf")
+        for _, _, s in slides_text(next(job.glob("*.pptx"))):
+            pics = [sh for sh in s.shapes if sh.shape_type == 13 and sh.width < s.part.package.presentation_part.presentation.slide_width * 0.9]
+            if len(pics) != 1:
+                continue
+            p = pics[0]
+            for sh in s.shapes:
+                if sh.has_text_frame and sh.text_frame.text.strip() and len(sh.text_frame.text) > 30:
+                    overlap = min(p.left + p.width, sh.left + sh.width) - max(p.left, sh.left)
+                    assert overlap <= 0, f"{name}: text over the frame: {sh.text_frame.text[:40]}"
+
+
+def test_detail_crops_when_frames_run_out(rawaq):
+    job, t = rawaq
+    t["references"] = t["references"][:1]
+    for s in t["sections"]:
+        s["references"] = [r for r in s.get("references", []) if r == "r1"]
+    for b in t["beats"]:
+        b.pop("image", None)
+    t["cover"] = "r1"
+    (job / "treatment.json").write_text(json.dumps(t, ensure_ascii=False), encoding="utf-8")
+    run(SCRIPTS / "build_treatment.py", job / "treatment.json", "--no-pdf")
+    sl = slides_text(next(job.glob("*draft-v2.pptx")))
+    pics = sum(1 for _, _, s in sl for sh in s.shapes if sh.shape_type == 13)
+    assert pics >= len(sl) - 4, "one frame still carries the deck through detail crops"

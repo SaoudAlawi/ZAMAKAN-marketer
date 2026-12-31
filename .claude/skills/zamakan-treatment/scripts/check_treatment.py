@@ -12,7 +12,9 @@ WARNINGS (judge them):
   answer or the brief · cultural flags for the market (alcohol, dating, revealing dress, gambling…) · production gaps:
   no shoot days, public places or drones without a permit, a night shoot without a note on it, a weather-dependent look
   with no weather risk · versions without a note on how each keeps the idea · a brief line from intake.json that isn't
-  in the must-haves · children on screen without guardian consent · access not confirmed · open questions on a final
+  in the must-haves · children on screen without guardian consent · access not confirmed · open questions on a final ·
+  writing that reads like a template (slop.py: stock words, "not just X but Y", lists posing as sentences, em dashes…) ·
+  too few frames for an image-led deck
 --deck <pdf>: also looks at the drawn deck: text that runs past the bottom of a slide, slides without a single word.
 
 Usage: python check_treatment.py <job>/treatment.json [--deck <pdf>] [--final] [--json]
@@ -156,6 +158,18 @@ def check(t, answers=None, base=None, final=False, intake=None):
     for p in t.get("people", []):
         if p.get("access") in ("pending", "none"):
             warns.append(f"access to {p['name']} is {p['access']}: say so in the treatment, or confirm it before it goes out")
+    # the writing: phrases that read like a template or a machine (fix them in the director's own words)
+    try:
+        import slop
+        for where, found in slop.treatment_findings(t).items():
+            warns.append(f"writing, {where}: " + "; ".join(f"{h} ({w})" for h, w in found[:3]))
+    except ImportError:
+        pass
+    # image-led: real treatments carry most pages with frames
+    frames = sum(1 for r in t.get("references", []) if r.get("image"))
+    want = 8 if t["kind"] in ("commercial", "branded-doc") else 10
+    if frames < want:
+        warns.append(f"only {frames} frames: a treatment is image-led (aim for {want}+: the director's own frames, or the shot scout)")
     if final:
         for x in t["sections"]:
             if x["status"] != "gap" and x.get("questions"):

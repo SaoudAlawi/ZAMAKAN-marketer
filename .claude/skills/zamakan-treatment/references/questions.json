@@ -1,7 +1,63 @@
 {
  "schema": "zamakan-treatment-questions/1",
- "note": "Questions that change the treatment, ranked by impact (5 = changes everything). questions.py picks the next ones: never one whose answer is already known (skip_if a field is filled, or the section is no longer a gap) or already asked. Each is asked as a tap-to-answer question: fixed `options`, or `suggest` = write 2-3 options drawn from the brief and earlier answers (recommendation first). The director can always type their own answer. header is the chip label (max 12 characters). Arabic decks show label_ar. Drop or adjust any option that would break one of the brief's must-haves before showing it.",
+ "note": "Questions that change the treatment, ranked by impact (5 = changes everything). questions.py picks the next ones: never one whose answer is already known (skip_if a field is filled, or the section is no longer a gap) or already asked. Each is asked as a tap-to-answer question: fixed `options`, or `suggest` = write 2-3 options drawn from the brief and earlier answers (recommendation first). The director can always type their own answer. header is the chip label (max 12 characters). Arabic decks show label_ar. Drop or adjust any option that would break one of the brief's must-haves before showing it. `open` questions are asked in plain chat first (their answer is the treatment's raw material), the options only say how they can answer.",
  "questions": [
+  {
+   "id": "tell_it",
+   "round": 1,
+   "impact": 5,
+   "kinds": "all",
+   "header": "Your film",
+   "section": "film",
+   "also": [
+    "synopsis",
+    "structure",
+    "approach"
+   ],
+   "ask": "Tell me the film the way you'd tell a friend, start to end. A voice note is perfect.",
+   "ask_ar": "احكِ لي الفيلم كما تحكيه لصديق، من البداية إلى النهاية. رسالة صوتية تكفي.",
+   "open": true,
+   "options": [
+    {
+     "label": "I'll tell it now",
+     "label_ar": "سأحكيه الآن",
+     "description": "Type or dictate it here, rough is fine"
+    },
+    {
+     "label": "Voice note",
+     "label_ar": "رسالة صوتية",
+     "description": "Send one; I'll work from the transcript"
+    },
+    {
+     "label": "Ask me instead",
+     "label_ar": "اسألني بدلاً من ذلك",
+     "description": "Short questions, I'll build it from the answers"
+    }
+   ]
+  },
+  {
+   "id": "photo",
+   "round": 2,
+   "impact": 2,
+   "kinds": "all",
+   "header": "Your photo",
+   "fills": "director_photo",
+   "skip_if": "director_photo",
+   "ask": "Should your photo open and close the deck (beside the hello and the final word)?",
+   "ask_ar": "هل نضع صورتك في بداية العرض ونهايته؟",
+   "options": [
+    {
+     "label": "Yes, I'll send one",
+     "label_ar": "نعم، سأرسل صورة",
+     "description": "A portrait or an on-set photo"
+    },
+    {
+     "label": "No, frames only",
+     "label_ar": "لا، الصور المرجعية فقط",
+     "description": "Keep it about the film"
+    }
+   ]
+  },
   {
    "id": "kind",
    "round": 1,

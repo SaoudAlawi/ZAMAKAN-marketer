@@ -416,6 +416,14 @@
     "m"
    ],
    "description": "Arabic decks: المخرجة or المخرج in titles and labels"
+  },
+  "director_photo": {
+   "type": "string",
+   "description": "the director's portrait (path relative to treatment.json): shown beside the hello and the final word"
+  },
+  "final_word": {
+   "type": "string",
+   "description": "two or three sentences that close the deck, in the director's voice (not a summary)"
   }
  },
  "$defs": {

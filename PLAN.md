@@ -393,7 +393,7 @@ format read from a hand-laid board: section CANVAS, x/y in grid units, columns ~
 `--parent` out by title. Reruns re-sort and refresh only the legend. Checked live on all four boards (8/8, 8/8, 8/8,
 1/1 columns on the canvas) and by eye from Milanote's PNG export.
 
-## 3g. Feature 5: Director's treatment (`zamakan-treatment`), ✅ BUILT v0.1.0 (2026-12-30)
+## 3g. Feature 5: Director's treatment (`zamakan-treatment`), ✅ BUILT v0.2.0 (2026-12-31: rebuilt after the user's review)
 **Goal:** a director gets a pitch-ready treatment as fast as possible through a short back-and-forth of questions.
 **Decisions with the user (2026-12-30):**
 - Formats first: **commercials**, **short / feature film**, **branded doc / content** (music videos later).
@@ -461,6 +461,23 @@ questions a final would drop, suggested versions); deck (running head + section 
 short craft sections share a slide, readable right-to-left versions table, designed blocks for missing frames, 2×2
 references, draft tag off the picture, Arabic-Indic digits, «المخرجة» for a woman director, budget in words, ASCII file
 names); director's own frames (`frames --dir`); Milanote (access, open questions, permits once).
+**v0.2 (2026-12-31), after the user called v0.1 "AI sloppy".** Studied real treatments: Emil Nava's "River" (text, via
+StudioBinder), Robin Piree's commercial treatments (Porsche, a watch, eyewear: page images), the Sundance project-deck
+guidelines, an awarded ECD's Q&A on how agencies pick directors (IDIDTHAT), treatment-writer guides (The Gate, Musicbed).
+The video the user sent (Nur Niaz, "Director's Treatment: The Ultimate Guide to A Winning Pitch") couldn't be watched
+from the cloud (YouTube bot wall, no transcript online). Findings and changes:
+- Writing: real treatments tell the film in order, in plain present-tense prose with "we" and "I", loose and confident;
+  v0.1 filled template sections with adjective lists. → the director tells the film first (`tell_it`, plain chat), their
+  telling is the raw material; `writing.md` rewritten around the River model with before/after pairs; `slop.py` flags
+  stock words, "not just X but Y", lists posing as sentences, dotted triplets, em dashes, same-shape sentences, bullets
+  in prose (EN + AR), and passes Nava's real text clean; the check reports them as `writing` warnings.
+- Layout: real decks are carried by full-bleed frames, prose beside one image, small letter-spaced labels, a hello letter
+  and a final word, a disclaimer. v0.1 had cards, tiles, tables, chips, a timeline, amber panels and a checklist in the
+  deck. → new renderer: cover on a frame, hello beside the director's photo or a frame, the idea on a frame, one page per
+  moment of the film, a mosaic for the look, a page per person/place with faces, "making it" in sentences, a final word,
+  credits + disclaimer; detail crops when frames run out, quiet typographic pages before any empty box; draft machinery
+  moved to `<deck>-notes.md`. New fields: `director_photo`, `final_word`. New question: `photo`.
+- Tested on real film stills (Film-Grab) in English and Arabic; fixed a right-to-left bug that put text over the frame.
 **Known limits:** negative must-haves ("no bank staff interviews") and counts ("the bottle twice") are not checked
 against the text: the brief checklist slide shows them for a person to judge; the real AskUserQuestion conversation
 with a director is untested (the blind runs simulated it); music videos not built yet.
@@ -510,6 +527,8 @@ The no-skill baseline did several generic things worth building into the skill:
 5. Sample on-brand renders → belongs to a future *social post designer* sub-skill.
 
 ## 6. Progress log
+
+- 2026-12-31: Treatment v0.2 (§3g): rebuilt from real treatments after the user's review: the director tells the film first, slop filter, image-led layout, draft notes outside the deck; plugin 1.13.0; 357 tests pass.
 
 - 2026-12-30: Feature 5 built (§3g): director's treatment skill, 4 steps, 2 blind runs (EN commercial, AR branded doc) and their fixes; plugin 1.12.0; 353 tests pass.
 
